@@ -1,9 +1,11 @@
 /**
  * tab-name.ts — tab 标签的任务命名状态机（issue#75）。
  *
- * 两个时机都自动触发，不再依赖模型自报：生成走进程内独立请求（haiku 档，对标
+ * 三个时机都自动触发，不再依赖模型自报：生成走进程内独立请求（haiku 档，对标
  * recap 的档位选择策略，不搭 recap 的车）。时机 1 是会话首条任务消息，必定生成；
- * 时机 2 对标 recap 触发（空闲到点且 agent 空闲），用户手动改过名就不生成。
+ * 时机 2 对标 recap 触发（空闲到点且 agent 空闲），用户手动改过名就不生成；
+ * 时机 3 是时机 1 之后每 NAMING_RENAME_EVERY 条任务消息，用近期消息重新生成——
+ * 任务换了不用等到空闲才改名。
  * 请求失败或输出不合规时回落首行截断（确定性兜底）。
  *
  * 写入通道是 ctx.setSessionName：pi 自己会把标题渲染成
@@ -21,8 +23,10 @@ import type { ResolvedTierModel, ResolvedTierModels } from "../hpl-model-tiers/r
 
 /** 标题显示宽度上限（终端列数）：汉字、全角、emoji 算 2 列，字母数字算 1 列 */
 export const TAB_TITLE_MAX_COLUMNS = 24;
-/** 时机 2 生成输入保留的近期任务消息条数 */
+/** 时机 2、3 生成输入保留的近期任务消息条数 */
 export const NAMING_RECENT_LIMIT = 3;
+/** 时机 3：时机 1 之后每这么多条任务消息重新命名一次 */
+export const NAMING_RENAME_EVERY = 3;
 const NAMING_INPUT_MAX_CHARS = 300;
 
 // V8 不支持 \p{East_Asian_Width}，按 Script 与全角区段枚举宽字符（半角假名算宽，只会截得更早）
@@ -117,6 +121,7 @@ export function createTabNamer(deps: {
 	let ourLabel = "";
 	let manualOwned = false;
 	let namedThisSession = false;
+	let sinceNaming = 0;
 	let inFlight = false;
 	const recent: string[] = [];
 
@@ -157,15 +162,22 @@ export function createTabNamer(deps: {
 	return {
 		async onUserInput(text) {
 			pushRecent(text);
-			if (namedThisSession) return;
-			namedThisSession = true;
-			await runGeneration([text]);
+			if (!namedThisSession) {
+				namedThisSession = true;
+				sinceNaming = 0;
+				await runGeneration([text]);
+				return;
+			}
+			if (++sinceNaming < NAMING_RENAME_EVERY) return;
+			sinceNaming = 0;
+			await runGeneration([...recent]);
 		},
 		async onRecapFire() {
 			await runGeneration([...recent]);
 		},
 		resetSession() {
 			namedThisSession = false;
+			sinceNaming = 0;
 			recent.length = 0;
 			// resume/新会话：现有 session 名收编为基线。若是人工起的，divergence 检测照样能拦
 			ourLabel = deps.sessionName.get() ?? "";

@@ -177,13 +177,29 @@ describe("createTabNamer()", () => {
 		await namer.onUserInput("第一条任务");
 		await namer.onUserInput("第二条任务");
 		await namer.onUserInput("第三条任务");
-		await namer.onUserInput("第四条任务");
 		assert.deepEqual(state.sets, ["命名新任务"]);
 		state.name = "人改的";
 		await namer.onRecapFire();
 		assert.deepEqual(state.sets, ["命名新任务"], "人工收手后时机 2 不覆盖");
-		// 时机 2 输入是近期 ring（最多 3 条），不含已消费的首条
-		assert.deepEqual(genCalls.at(-1), ["第二条任务", "第三条任务", "第四条任务"]);
+		// 时机 2 输入是近期 ring（最多 3 条）
+		assert.deepEqual(genCalls.at(-1), ["第一条任务", "第二条任务", "第三条任务"]);
+	});
+
+	it("时机 3：首条之后每 3 条任务消息按近期消息重新命名", async () => {
+		const { state, namer, genCalls } = harness();
+		for (const text of ["任务一", "任务二", "任务三", "任务四", "任务五"]) await namer.onUserInput(text);
+		assert.deepEqual(genCalls, [["任务一"], ["任务二", "任务三", "任务四"]]);
+		assert.deepEqual(state.sets, ["生成名1", "生成名2"]);
+	});
+
+	it("时机 3：人工收手后同样收手", async () => {
+		const { state, namer, genCalls } = harness();
+		await namer.onUserInput("任务一");
+		state.name = "人改的";
+		for (const text of ["任务二", "任务三", "任务四"]) await namer.onUserInput(text);
+		for (const text of ["任务五", "任务六", "任务七"]) await namer.onUserInput(text);
+		assert.deepEqual(state.sets, ["生成名1"], "人工名字不被覆盖");
+		assert.equal(genCalls.length, 2, "第一次触发时才发现名字被人工改过，之后不再请求");
 	});
 
 	it("resetSession 收编外部已有名为基线，后续改名视为一致", async () => {

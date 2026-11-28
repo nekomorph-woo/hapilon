@@ -217,11 +217,12 @@ const ensureVisionAgentEffect = (agentDir: string): Effect.Effect<void, ConfigWr
 /**
  * billion-context-pi（ACP）配置：关闭内置 delegate subagent——与 hapilon 的
  * pi-subagents/Agent 派发重叠（该扩展的 pi-subagents 检测认不出 hapilon 的
- * 挂载方式，必须显式关）。standalone 版只认 ~/.pi/acp.json（用户级）与
- * <cwd>/.pi/acp.json（项目级），无 env 覆盖；种用户级，仅不存在时写，
- * 用户改过（如 forceEnable）永不覆盖。
+ * 挂载方式，必须显式关）。关自更新——依赖版本由 hapilon 的发版流程管，后台自装
+ * 绕过锁版与测试；它的 npm view 子进程还会被 Windows 下的 herdr 当成 pane 名。
+ * standalone 版只认 ~/.pi/acp.json（用户级）与 <cwd>/.pi/acp.json（项目级），
+ * 无 env 覆盖；种用户级，仅不存在时写，用户改过（如 forceEnable）永不覆盖。
  */
-const BILI_CONFIG_DEFAULTS = { delegate: { enabled: false } };
+const BILI_CONFIG_DEFAULTS = { delegate: { enabled: false }, autoUpdate: false };
 
 /**
  * web-access MCP 预置（开箱即用）：主会话的搜索工具经 npm-extensions 注入但不进
