@@ -187,6 +187,24 @@ describe("decorateExpandable marker", () => {
     assert.equal((first.match(/▸/g) ?? []).length, 1, `实际首行: ${first}`);
     assert.deepEqual(cached, ["line 0", "line 1"], "不得改写原数组");
   });
+
+  it("原始输出不变时复用上次的装饰结果，换新数组才重新折叠", () => {
+    let src = ["line 0", "line 1", "line 2"];
+    const comp: Record<string, unknown> & { render(w: number): string[] } = {
+      toolName: "bash",
+      expanded: false,
+      setExpanded() {},
+      render: () => src,
+    };
+    decorateExpandable(comp, theme);
+    const first = comp.render(80);
+    assert.equal(comp.render(80), first, "同一源数组、同宽 → 同一份装饰结果");
+    assert.notEqual(comp.render(81), first, "宽度变了 → 重新装饰");
+    src = ["changed", "line 1", "line 2"];
+    const after = comp.render(80);
+    assert.notEqual(after, first);
+    assert.ok(after[0].startsWith("▸ changed"), `实际首行: ${after[0]}`);
+  });
 });
 
 describe("applyPopConfig", () => {

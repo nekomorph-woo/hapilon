@@ -122,15 +122,20 @@ export function decorateExpandable(comp: any, theme: Theme): boolean {
 
   const origRender = comp.render.bind(comp);
   comp.__hapiRender = origRender;
+  // 折叠结果按「原始输出数组的身份 + 宽度 + 展开态 + maxLines」缓存：pi-tui 内容不变时
+  // 返回同一个数组，静止帧就不再逐块重折叠（长会话每帧约 20 ms 降到约 1 ms）
+  let cached: { src: unknown; width: number; expanded: boolean; maxL: number; lines: string[] } | undefined;
   comp.render = (width: number) => {
     const rendered = origRender(width);
     if (!Array.isArray(rendered) || rendered.length === 0) return rendered;
+    const expanded = comp.expanded ?? expandedState.get(comp) ?? false;
+    const maxL = config.maxLines;
+    if (cached && cached.src === rendered && cached.width === width && cached.expanded === expanded && cached.maxL === maxL) {
+      return cached.lines;
+    }
     // 必须拷贝：pi-tui 的 Box.render 命中缓存时返回的就是缓存数组本身，
     // 原地改写会把 marker 累积进缓存（每次重渲染多一个 ▸，最终整行箭头）
     let lines = [...rendered];
-
-    const expanded = comp.expanded ?? expandedState.get(comp) ?? false;
-    const maxL = config.maxLines;
 
     // 折叠时截断到 maxLines，footer 以 ▾ 表明当前为折叠态
     if (maxL > 0 && !expanded && lines.length > maxL) {
@@ -158,6 +163,7 @@ export function decorateExpandable(comp: any, theme: Theme): boolean {
       lines[firstIdx] = truncateToWidth(marked, width, "", true);
     }
 
+    cached = { src: rendered, width, expanded, maxL, lines };
     return lines;
   };
   return true;
