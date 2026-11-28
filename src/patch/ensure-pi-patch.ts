@@ -73,6 +73,8 @@ const HAPI_THINKING_TICK_MARKER = "__hapiThinkingTick";
 const HAPI_MESSAGE_TIME_MARKER = "__hapiMessageTime";
 /** assistant 正文上方一行写完的时刻：两条规则（源文件 + bundle）的 marker 即钩子名本身 */
 const HAPI_TEXT_TIME_MARKER = "__hapiTextTime";
+/** 折叠思考块上方一行开始时刻：两条规则（源文件 + bundle）的 marker 即钩子名本身 */
+const HAPI_THINKING_TIME_MARKER = "__hapiThinkingTime";
 /** 时间戳的实时路径（interactive-mode）：bundle 里三个文件同在一个 chunk，
  *  同 marker 会被首条规则命中后整组跳过，所以单独一个 marker */
 const HAPI_MESSAGE_TIME_LIVE_MARKER = "__hapiMessageTimeLive";
@@ -593,6 +595,25 @@ export const PATCH_RULES: readonly PatchRule[] = [
       "let text=content.text.trim();if(needsSpacer){needsSpacer=!1,this.contentContainer.addChild(globalThis.__hapiTextTime?.(this)??new Spacer(1))}addVisibleChild(markdownBlock(\"text\",text,()=>new Markdown(",
     occurrences: 1,
     marker: HAPI_TEXT_TIME_MARKER,
+  },
+  // ── 思考块上方的时间行(hpl-thinking-timer):折叠思考块前那个空行换成开始时刻，行数不变；标签只留耗时。
+  //    钩子缺席时仍是空行；展开态不加（展开的是全文，没有标签行）。
+  {
+    file: "dist/modes/interactive/components/assistant-message.js",
+    find: "                addVisibleChild(new MouseRegion(thinkingComponent, (event) => {",
+    replace:
+      "                // hapilon: __hapiThinkingTime\n                if (hidden && needsSpacer) {\n                    needsSpacer = false;\n                    this.contentContainer.addChild(globalThis.__hapiThinkingTime?.(this, runIndex) ?? new Spacer(1));\n                }\n                addVisibleChild(new MouseRegion(thinkingComponent, (event) => {",
+    occurrences: 1,
+    marker: HAPI_THINKING_TIME_MARKER,
+  },
+  {
+    file: PI_BUNDLE_CHUNKS,
+    signature: "OSC133_ZONE_START",
+    find: "addVisibleChild(new MouseRegion(thinkingComponent,",
+    replace:
+      "hidden&&needsSpacer&&(needsSpacer=!1,this.contentContainer.addChild(globalThis.__hapiThinkingTime?.(this,runIndex)??new Spacer(1))),addVisibleChild(new MouseRegion(thinkingComponent,",
+    occurrences: 1,
+    marker: HAPI_THINKING_TIME_MARKER,
   },
   // 实时路径（addMessageToChat(event.message)）不带 options，组件拿不到 timestamp；回落消息对象自带的
   {

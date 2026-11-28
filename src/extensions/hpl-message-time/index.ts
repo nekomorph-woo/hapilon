@@ -1,5 +1,6 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { attachStepTimes, type AssistantTextComponent, type TimeLine } from "./step-time.js";
+import { attachStepTimes, type AssistantTextComponent } from "./step-time.js";
+import type { TimeLine } from "../../shared/time-line.js";
 
 /** 补丁（ensure-pi-patch 的 __hapiMessageTime 规则）调用钩子时传入的组件接面 */
 export interface MessageComponent {

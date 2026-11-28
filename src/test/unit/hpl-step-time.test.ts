@@ -3,12 +3,12 @@ import { test } from "node:test";
 import {
   assistantTextTimeText,
   formatToolElapsed,
-  TimeLine,
   toolTimeText,
   type AssistantTextComponent,
   type StepTimeState,
   type ToolComponent,
 } from "../../extensions/hpl-message-time/step-time.js";
+import { TimeLine } from "../../shared/time-line.js";
 
 const style = (text: string) => `<dim>${text}</dim>`;
 const lines = (line: TimeLine): string[] => line.render(40).map((l) => l.trim()).filter((l) => l !== "");

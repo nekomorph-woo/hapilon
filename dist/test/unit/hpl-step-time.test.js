@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { assistantTextTimeText, formatToolElapsed, TimeLine, toolTimeText, } from "../../extensions/hpl-message-time/step-time.js";
+import { assistantTextTimeText, formatToolElapsed, toolTimeText, } from "../../extensions/hpl-message-time/step-time.js";
+import { TimeLine } from "../../shared/time-line.js";
 const style = (text) => `<dim>${text}</dim>`;
 const lines = (line) => line.render(40).map((l) => l.trim()).filter((l) => l !== "");
 const at = (h, m, s) => new Date(2026, 9, 24, h, m, s).getTime();

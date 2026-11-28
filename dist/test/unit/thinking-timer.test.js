@@ -28,7 +28,7 @@ describe("attachThinkingHooks — 折叠标签计时", () => {
         let now = 1_000_000;
         const restore = mock.method(Date, "now", () => now);
         try {
-            const { node, tick } = attachThinkingHooks(style, { clock: false });
+            const { node, tick } = attachThinkingHooks(style);
             const comp = makeComp(true);
             node(comp, 0);
             assert.equal(labelText(comp), "Thinking... 0s");
@@ -48,7 +48,7 @@ describe("attachThinkingHooks — 折叠标签计时", () => {
         let now = 2_000_000;
         const restore = mock.method(Date, "now", () => now);
         try {
-            const { node, tick } = attachThinkingHooks(style, { clock: false });
+            const { node, tick } = attachThinkingHooks(style);
             const comp = makeComp(true);
             node(comp, 0);
             now = 2_000_000 + 7_000;
@@ -68,7 +68,7 @@ describe("attachThinkingHooks — 折叠标签计时", () => {
         }
     });
     it("正常路径: 历史消息（从未流式）只显示原标签不计时", () => {
-        const { node, tick } = attachThinkingHooks(style, { clock: false });
+        const { node, tick } = attachThinkingHooks(style);
         const comp = makeComp(false);
         node(comp, 0);
         assert.equal(labelText(comp), "Thinking...");
@@ -79,7 +79,7 @@ describe("attachThinkingHooks — 折叠标签计时", () => {
         let now = 3_000_000;
         const restore = mock.method(Date, "now", () => now);
         try {
-            const { node, tick } = attachThinkingHooks(style, { clock: false });
+            const { node, tick } = attachThinkingHooks(style);
             const comp = makeComp(true);
             node(comp, 0);
             now = 3_000_000 + 5_000;
@@ -94,33 +94,33 @@ describe("attachThinkingHooks — 折叠标签计时", () => {
         }
     });
 });
-describe("attachThinkingHooks — 标签里的开始时刻", () => {
-    it("正常路径: 流式期间标签带开始时刻，秒数照常走表", () => {
+describe("attachThinkingHooks — 标签上方那一行开始时刻", () => {
+    const lineText = (line) => line.render(40).map((l) => l.trim()).find((l) => l !== "");
+    it("正常路径: 流式期间显示首次渲染的时刻，同一个 run 复用同一行", () => {
         let now = Date.parse("2026-10-24T12:00:05+08:00");
         const restore = mock.method(Date, "now", () => now);
         try {
-            const { node, tick } = attachThinkingHooks(style);
+            const { time, node } = attachThinkingHooks(style);
             const comp = makeComp(true);
+            const line = time(comp, 0);
+            assert.equal(lineText(line), "12:00:05");
+            assert.equal(time(comp, 0), line);
             node(comp, 0);
-            assert.match(labelText(comp) ?? "", /^Thinking\.\.\. \d{2}:\d{2}:\d{2} 0s$/);
-            now += 12_000;
-            tick(comp);
-            assert.match(labelText(comp) ?? "", /^Thinking\.\.\. \d{2}:\d{2}:\d{2} 12s$/);
+            assert.equal(labelText(comp), "Thinking... 0s");
         }
         finally {
             restore.mock.restore();
         }
     });
-    it("正常路径: 历史消息取消息自己的 timestamp，只有开始时刻没有耗时", () => {
-        const { node } = attachThinkingHooks(style);
-        const comp = { ...makeComp(false), timestamp: Date.parse("2026-10-24T12:34:56+08:00") };
-        node(comp, 0);
-        assert.equal(labelText(comp), "Thinking... 12:34:56");
-    });
-    it("异常路径: 历史消息没有 timestamp 就只显示原标签", () => {
-        const { node } = attachThinkingHooks(style);
-        const comp = makeComp(false);
+    it("正常路径: 历史消息取消息创建时刻，标签不带耗时", () => {
+        const { time, node } = attachThinkingHooks(style);
+        const comp = { ...makeComp(false), lastMessage: { timestamp: new Date(2026, 9, 24, 12, 34, 56).toISOString() } };
+        assert.equal(lineText(time(comp, 0)), "12:34:56");
         node(comp, 0);
         assert.equal(labelText(comp), "Thinking...");
+    });
+    it("异常路径: 历史消息没有创建时刻就保持空行", () => {
+        const { time } = attachThinkingHooks(style);
+        assert.equal(lineText(time(makeComp(false), 0)), undefined);
     });
 });

@@ -1,14 +1,17 @@
 import { Text } from "@earendil-works/pi-tui";
+import { TimeLine } from "../../shared/time-line.js";
 
 /** 单条思考折叠块的计时状态（按消息内 run 序号挂在组件实例上） */
 export interface ThinkingRun {
   start: number;
   end?: number;
-  /** 历史消息（从未流式）不计时，只显示原标签 */
+  /** 历史消息（从未流式）不计时，标签只显示原名 */
   timed: boolean;
   node?: Text;
   /** 上次写入节点的完整文本（Text.text 在类型里是 private，用 run 自己记） */
   lastText?: string;
+  /** 标签上方那一行（开始时刻）；updateContent 每个流式块都重建子节点，按 run 复用 */
+  line?: TimeLine;
 }
 
 /** AssistantMessageComponent 的最小接面（pi 未公开该类，按补丁里用到的字段接） */
@@ -16,7 +19,7 @@ export interface ThinkingComponent {
   isStreaming: boolean;
   hiddenThinkingLabel: string;
   outputPad: number;
-  timestamp?: number | string;
+  /** 消息对象的创建时刻：历史消息的思考从这儿开始（组件自带的 timestamp 是写完的时刻，不对） */
   lastMessage?: { timestamp?: number | string };
   __hapiThinkingRuns?: Map<number, ThinkingRun>;
 }
@@ -41,38 +44,48 @@ export function formatClock(ts: number | string): string {
   return `${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`;
 }
 
+function runFor(comp: ThinkingComponent, runIndex: number): ThinkingRun {
+  const runs = (comp.__hapiThinkingRuns ??= new Map());
+  let run = runs.get(runIndex);
+  if (!run) {
+    // start = 折叠块首次渲染的时刻；非流式（历史消息）同刻封口，不显示耗时
+    const start = Date.now();
+    run = { start, timed: comp.isStreaming, end: comp.isStreaming ? undefined : start };
+    runs.set(runIndex, run);
+  } else if (run.timed && run.end === undefined && !comp.isStreaming) {
+    // 流式结束那一刻冻结耗时
+    run.end = Date.now();
+  }
+  return run;
+}
+
+/** 思考块上方那一行：开始时刻。历史消息取消息创建时刻；没有就不出 */
+export function thinkingTimeText(comp: ThinkingComponent, run: ThinkingRun): string | undefined {
+  const startAt = run.timed ? run.start : comp.lastMessage?.timestamp;
+  return startAt === undefined ? undefined : formatClock(startAt);
+}
+
 /**
- * 产出补丁（assistant-message.js）调用的两个 globalThis 钩子：
- * - node(comp, runIndex)：折叠思考块的标签节点改由这里构造，顺带登记计时状态；
+ * 产出补丁（assistant-message.js）调用的三个 globalThis 钩子：
+ * - time(comp, runIndex)：折叠思考块上方的空行换成开始时刻那一行，顺带登记计时状态；
+ * - node(comp, runIndex)：折叠思考块的标签节点改由这里构造，标签带实时耗时；
  * - tick(comp)：TUI 每帧回调，流式期间让秒数走表（工作 spinner 已在 80ms 节拍驱动重绘）。
- * 标签带开始时刻（clock=true）：流式的取首次渲染时刻，历史消息取消息自己的 timestamp，
- * 历史只有开始时刻没有耗时。
  */
-export function attachThinkingHooks(theme: ThinkingStyle, options: { clock?: boolean } = {}): {
+export function attachThinkingHooks(theme: ThinkingStyle): {
+  time: (comp: ThinkingComponent, runIndex: number) => TimeLine;
   node: (comp: ThinkingComponent, runIndex: number) => Text;
   tick: (comp: ThinkingComponent) => void;
 } {
   const style = (text: string) => theme.italic(theme.fg("thinkingText", text));
-  const label = (comp: ThinkingComponent, run: ThinkingRun) => {
-    const parts = [comp.hiddenThinkingLabel];
-    const startAt = run.timed ? run.start : (comp.timestamp ?? comp.lastMessage?.timestamp);
-    if (options.clock !== false && startAt !== undefined) parts.push(formatClock(startAt));
-    if (run.timed) parts.push(formatElapsed((run.end ?? Date.now()) - run.start));
-    return parts.join(" ");
-  };
+  const label = (comp: ThinkingComponent, run: ThinkingRun) =>
+    run.timed ? `${comp.hiddenThinkingLabel} ${formatElapsed((run.end ?? Date.now()) - run.start)}` : comp.hiddenThinkingLabel;
   return {
+    time(comp, runIndex) {
+      const run = runFor(comp, runIndex);
+      return (run.line ??= new TimeLine(() => thinkingTimeText(comp, run), comp.outputPad, (text) => theme.fg("dim", text)));
+    },
     node(comp, runIndex) {
-      const runs = (comp.__hapiThinkingRuns ??= new Map());
-      let run = runs.get(runIndex);
-      if (!run) {
-        // start = 折叠块首次渲染的时刻；非流式（历史消息）同刻封口，不显示耗时
-        const start = Date.now();
-        run = { start, timed: comp.isStreaming, end: comp.isStreaming ? undefined : start };
-        runs.set(runIndex, run);
-      } else if (run.timed && run.end === undefined && !comp.isStreaming) {
-        // 流式结束那一刻冻结耗时
-        run.end = Date.now();
-      }
+      const run = runFor(comp, runIndex);
       const text = style(label(comp, run));
       const node = new Text(text, comp.outputPad, 0);
       run.node = node;

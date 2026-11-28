@@ -1,5 +1,5 @@
-import { Container, Spacer, Text } from "@earendil-works/pi-tui";
 import { formatClock, formatElapsed } from "../hpl-thinking-timer/timer.js";
+import { TimeLine } from "../../shared/time-line.js";
 import type { ThemeLike } from "./index.js";
 
 /** ToolExecutionComponent 的最小接面（pi 未公开该类，按补丁里用到的字段接） */
@@ -56,41 +56,6 @@ export function assistantTextTimeText(comp: AssistantTextComponent, state: StepT
   if (comp.isStreaming) return undefined;
   state.doneAt ??= now;
   return formatClock(state.doneAt);
-}
-
-/**
- * 空行与时间行二选一的一行：resolve 给出文本就换成暗色时间行，否则保持空行，行数不变。
- * 每帧 render 时重算——流式期间 spinner 已在驱动重绘，不用自起定时器。
- */
-export class TimeLine extends Container {
-  private readonly spacer = new Spacer(1);
-  private readonly text: Text;
-  private last: string | undefined;
-
-  constructor(
-    private readonly resolve: () => string | undefined,
-    pad: number,
-    private readonly style: (text: string) => string,
-  ) {
-    super();
-    this.text = new Text("", pad, 0);
-    this.addChild(this.spacer);
-  }
-
-  override render(width: number): readonly string[] {
-    const next = this.resolve();
-    if (next !== this.last) {
-      this.last = next;
-      this.clear();
-      if (next === undefined) {
-        this.addChild(this.spacer);
-      } else {
-        this.text.setText(this.style(next));
-        this.addChild(this.text);
-      }
-    }
-    return super.render(width);
-  }
 }
 
 type StepComponent = ToolComponent | AssistantTextComponent;
