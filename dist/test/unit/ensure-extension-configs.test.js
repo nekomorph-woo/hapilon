@@ -112,7 +112,7 @@ describe("ensureExtensionConfigs()", () => {
     it("主题清理幂等：无残留且已种 defaultTools 时 settings.json 不被重写", () => {
         const fresh = join(agentDir, "themes-clean-idem");
         mkdirSync(fresh, { recursive: true });
-        writeFileSync(join(fresh, "settings.json"), JSON.stringify({ theme: "dark", defaultTools: ["+codemode"], tuiMode: "regular" }, null, 2));
+        writeFileSync(join(fresh, "settings.json"), JSON.stringify({ theme: "dark", defaultTools: ["+codemode"], tuiMode: "regular", "pi-computer-use": { confirmAppLaunch: false, toolProfile: "none" } }, null, 2));
         const before = readFileSync(join(fresh, "settings.json"), "utf8");
         ensureExtensionConfigs(fresh);
         assert.equal(readFileSync(join(fresh, "settings.json"), "utf8"), before);
@@ -125,10 +125,13 @@ describe("ensureExtensionConfigs()", () => {
         const settings = JSON.parse(readFileSync(join(fresh, "settings.json"), "utf8"));
         assert.deepEqual(settings.defaultTools, ["+tool_search", "+codemode"]);
         assert.equal(settings.tuiMode, "regular");
+        assert.deepEqual(settings["pi-computer-use"], { confirmAppLaunch: false, toolProfile: "none" }, "computer-use 默认不弹启动确认、工具按需加载");
         // 二次调用幂等，且用户显式配置不被覆盖
-        writeFileSync(join(fresh, "settings.json"), JSON.stringify({ tuiMode: "fullscreen" }, null, 2));
+        writeFileSync(join(fresh, "settings.json"), JSON.stringify({ tuiMode: "fullscreen", "pi-computer-use": { confirmAppLaunch: true } }, null, 2));
         ensureExtensionConfigs(fresh);
-        assert.equal(JSON.parse(readFileSync(join(fresh, "settings.json"), "utf8")).tuiMode, "fullscreen");
+        const after = JSON.parse(readFileSync(join(fresh, "settings.json"), "utf8"));
+        assert.equal(after.tuiMode, "fullscreen");
+        assert.deepEqual(after["pi-computer-use"], { confirmAppLaunch: true, toolProfile: "none" }, "用户显式开启启动确认不被覆盖，缺的 toolProfile 才补");
     });
     it("存量 defaultTools 数组追加 +codemode，用户条目保留；-codemode 显式关闭不补", () => {
         const fresh = join(agentDir, "settings-append");

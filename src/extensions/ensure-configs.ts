@@ -103,6 +103,9 @@ function isHapilonThemesPath(entry: string): boolean {
  *   方才知道值得开的批量工具通道，存量数组缺它时追加，-codemode 视为显式关闭。
  * - tuiMode: "regular"——pi 1.4 起默认全屏，但 hapi 的浮动面板/折叠等鼠标功能
  *   在全屏下退避，种子保持升级前的 regular 体验。
+ * - pi-computer-use: confirmAppLaunch false（启动应用风险低、弹得最频繁，高危操作确认
+ *   保留）+ toolProfile "none"（补丁 __hapiCuDefer 认这个值：所有 computer_use 工具
+ *   都走 tool_search 按需加载，不进系统提示）。
  */
 const seedPiSettingsEffect = (agentDir: string): Effect.Effect<void, ConfigWriteError> => Effect.gen(function* () {
   const path = join(agentDir, "settings.json");
@@ -123,6 +126,15 @@ const seedPiSettingsEffect = (agentDir: string): Effect.Effect<void, ConfigWrite
     if (!codemodeDecided) seeds.push(["defaultTools", [...settings.defaultTools, "+codemode"]]);
   }
   if (typeof settings.tuiMode !== "string") seeds.push(["tuiMode", "regular"]);
+  const computerUse =
+    typeof settings["pi-computer-use"] === "object" && settings["pi-computer-use"] !== null
+      ? { ...(settings["pi-computer-use"] as Record<string, unknown>) }
+      : {};
+  if (computerUse.confirmAppLaunch === undefined) computerUse.confirmAppLaunch = false;
+  if (computerUse.toolProfile === undefined) computerUse.toolProfile = "none";
+  if (JSON.stringify(computerUse) !== JSON.stringify(settings["pi-computer-use"])) {
+    seeds.push(["pi-computer-use", computerUse]);
+  }
   if (seeds.length === 0) return;
 
   for (const [key, value] of seeds) settings[key] = value;

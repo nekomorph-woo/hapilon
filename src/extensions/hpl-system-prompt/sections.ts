@@ -93,7 +93,8 @@ export function buildMcpSectionText(agentDirPath: string): string {
     `or {"type": "http", "url": "...", "headers": {...}}}}\n` +
     `- When the user asks to add/install an MCP server, edit that exact file ` +
     `(create it if missing); never guess other locations like ~/.pi or .mcp.json\n` +
-    `- Changes take effect after restarting the session; manage servers with the /mcp command`
+    `- Changes take effect after restarting the session; manage servers with the /mcp command\n` +
+    `- computer_use_* is hidden the same way: prefer the command line; load it via tool_search only when a GUI is truly needed`
   );
 }
 

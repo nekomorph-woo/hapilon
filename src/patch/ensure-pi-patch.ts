@@ -85,6 +85,12 @@ const HAPI_DRAFTS_INIT_MARKER = "__hapiDraftsInit";
 const HAPI_DRAFTS_NAV_MARKER = "__hapiDraftsNav";
 const HAPI_DRAFTS_EXIT_MARKER = "__hapiDraftsExit";
 const HAPI_DRAFTS_DOWN_MARKER = "__hapiDraftsDown";
+/** pi-computer-use（hapilon 依赖树）：五条规则各一个 marker，同文件内互不短路 */
+const HAPI_CU_WARN_DECL_MARKER = "__hapiCuWarnDecl";
+const HAPI_CU_WARN_RESET_MARKER = "__hapiCuWarnReset";
+const HAPI_CU_DEFER_MARKER = "__hapiCuDefer";
+const HAPI_CU_FIX_MARKER = "__hapiCuFix";
+const HAPI_CU_PERM_HINT_MARKER = "__hapiCuPermHint";
 /** Bundle chunk directory; the host file is located by signature, not its hash name. */
 const PI_BUNDLE_CHUNKS = "dist/bundle/chunks";
 
@@ -735,6 +741,60 @@ export const PATCH_RULES: readonly PatchRule[] = [
       "this.historyIndex>-1&&this.isOnLastVisualLine()?this.navigateHistory(1):this.isOnLastVisualLine()?this.historyDrafts.length>0?this.swapHistoryDraft()/* hapilon: __hapiDraftsDown */:this.moveToLineEnd():this.moveCursor(1,0)",
     occurrences: 1,
     marker: HAPI_DRAFTS_DOWN_MARKER,
+  },
+  // ── pi-computer-use(index.js):驱动端会话结束后普通动作一律被拒,模型只能自己猜着调 start_session;
+  // macOS 权限未授权时首次失败只进 console,模型拿到「retry after the permission」就反复重试;
+  // 工具默认全部 direct 暴露,模型一看见就想用。上游若自行修好,删掉这五条。
+  {
+    base: "hapilon",
+    package: "@amaster.ai/pi-computer-use",
+    file: "dist/index.js",
+    find: "    let macPermissionPromise;\n    const approvedLaunchApprovalKeys = new Set();",
+    replace:
+      "    let macPermissionPromise;\n    let permissionWarned = false; // hapilon: __hapiCuWarnDecl\n    const approvedLaunchApprovalKeys = new Set();",
+    occurrences: 1,
+    marker: HAPI_CU_WARN_DECL_MARKER,
+  },
+  {
+    base: "hapilon",
+    package: "@amaster.ai/pi-computer-use",
+    file: "dist/index.js",
+    find: "        macPermissionPromise = undefined;\n        approvedLaunchApprovalKeys.clear();\n        driverToolNames.clear();",
+    replace:
+      "        macPermissionPromise = undefined;\n        permissionWarned = false; // hapilon: __hapiCuWarnReset\n        approvedLaunchApprovalKeys.clear();\n        driverToolNames.clear();",
+    occurrences: 1,
+    marker: HAPI_CU_WARN_RESET_MARKER,
+  },
+  {
+    base: "hapilon",
+    package: "@amaster.ai/pi-computer-use",
+    file: "dist/index.js",
+    find: "                        exposure: config?.toolProfile === 'full' || CORE_TOOLS.includes(originalName)\n                            ? 'direct'\n                            : 'deferred',",
+    replace:
+      "                        exposure: config?.toolProfile === 'full' || (config?.toolProfile !== 'none' && CORE_TOOLS.includes(originalName)) // hapilon: __hapiCuDefer\n                            ? 'direct'\n                            : 'deferred',",
+    occurrences: 1,
+    marker: HAPI_CU_DEFER_MARKER,
+  },
+  {
+    base: "hapilon",
+    package: "@amaster.ai/pi-computer-use",
+    file: "dist/index.js",
+    find:
+      "                        if (result.isError) {\n                            const errorText = result.content?.map((c) => c.text ?? '').join('') ?? '';\n                            const friendlyError = formatToolError(originalName, errorText, params);\n                            if (friendlyError) {\n                                return toPiToolResult({ ...result, content: [{ type: 'text', text: friendlyError }] }, originalName);\n                            }\n                        }\n                        return toPiToolResult(result, originalName);",
+    replace:
+      "                        const errorText = result.content?.map((c) => c.text ?? '').join('') ?? ''; // hapilon: __hapiCuFix\n                        if (originalName !== 'start_session' && errorText.includes(\" has ended; tool call '\")) {\n                            // 驱动端会话已结束:这一下没执行,续期后原样重试一次\n                            await client.callTool('start_session', {}, signal);\n                            return toPiToolResult(await client.callTool(originalName, params, signal), originalName);\n                        }\n                        const permissionPending = errorText.includes('permissions_pending');\n                        if (result.isError || permissionPending) {\n                            const friendlyError = formatToolError(originalName, errorText, params);\n                            if (friendlyError) {\n                                if (permissionPending && !permissionWarned) {\n                                    permissionWarned = true;\n                                    ctx.ui.notify(`pi-computer-use: ${friendlyError}`, 'warning');\n                                }\n                                const friendly = toPiToolResult({ ...result, content: [{ type: 'text', text: friendlyError }] }, originalName);\n                                return permissionPending ? { ...friendly, isError: true } : friendly;\n                            }\n                        }\n                        return toPiToolResult(result, originalName);",
+    occurrences: 1,
+    marker: HAPI_CU_FIX_MARKER,
+  },
+  {
+    base: "hapilon",
+    package: "@amaster.ai/pi-computer-use",
+    file: "dist/index.js",
+    find: "function formatToolError(toolName, errorText, params) {\n    if (errorText.includes('ax_not_granted')) {",
+    replace:
+      "function formatToolError(toolName, errorText, params) {\n    if (errorText.includes('permissions_pending')) { // hapilon: __hapiCuPermHint\n        return `${permissionHint()} Stop calling computer-use until the user confirms the permissions are granted; use a command-line approach instead.`;\n    }\n    if (errorText.includes('ax_not_granted')) {",
+    occurrences: 1,
+    marker: HAPI_CU_PERM_HINT_MARKER,
   },
 ];
 
