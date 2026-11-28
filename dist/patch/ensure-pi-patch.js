@@ -78,6 +78,11 @@ const HAPI_THINKING_TIME_MARKER = "__hapiThinkingTime";
 const HAPI_MESSAGE_TIME_LIVE_MARKER = "__hapiMessageTimeLive";
 /** 每个工具块顶部的开始时刻与耗时：两条规则（源文件 + bundle）的 marker 即钩子名本身 */
 const HAPI_TOOL_TIME_MARKER = "__hapiToolTime";
+/** 输入框草稿栈（pi-tui editor）：四条规则各一个 marker，互不为前缀，避免命中误判 */
+const HAPI_DRAFTS_INIT_MARKER = "__hapiDraftsInit";
+const HAPI_DRAFTS_NAV_MARKER = "__hapiDraftsNav";
+const HAPI_DRAFTS_EXIT_MARKER = "__hapiDraftsExit";
+const HAPI_DRAFTS_DOWN_MARKER = "__hapiDraftsDown";
 /** Bundle chunk directory; the host file is located by signature, not its hash name. */
 const PI_BUNDLE_CHUNKS = "dist/bundle/chunks";
 /** SelectList 选中项描述两行展开的 marker */
@@ -609,6 +614,73 @@ export const PATCH_RULES = [
         replace: "this.cwd=cwd,this.addChild(globalThis.__hapiToolTime?.(this)??new Spacer(1)),this.contentBox=new Box(1,1,",
         occurrences: 1,
         marker: HAPI_TOOL_TIME_MARKER,
+    },
+    // ── 输入框草稿栈(pi-tui editor):原生只有一个草稿位,在历史条目上敲任意一个键就把它清掉。
+    // 改成栈:↑ 压栈、翻回底部弹栈、改历史条目不清栈、行末 ↓ 在栈顶与当前文本之间交换。
+    // 上游若自行修好,删掉这八条。
+    {
+        package: "@earendil-works/pi-tui",
+        file: "dist/components/editor.js",
+        find: "    historyIndex = -1; // -1 = not browsing, 0 = most recent, 1 = older, etc.\n    historyDraft = null;",
+        replace: "    historyIndex = -1; // -1 = not browsing, 0 = most recent, 1 = older, etc.\n    historyDrafts = []; // hapilon: __hapiDraftsInit\n",
+        occurrences: 1,
+        marker: HAPI_DRAFTS_INIT_MARKER,
+    },
+    {
+        package: "@earendil-works/pi-tui",
+        file: "dist/components/editor.js",
+        find: "            this.pushUndoSnapshot();\n            this.historyDraft = structuredClone(this.state);\n        }\n        this.historyIndex = newIndex;\n        if (this.historyIndex === -1) {\n            const draft = this.historyDraft;\n            this.historyDraft = null;\n            if (draft) {\n                this.state = draft;\n                this.preferredVisualCol = null;\n                this.snappedFromCursorCol = null;\n                this.scrollOffset = 0;\n                if (this.onChange)\n                    this.onChange(this.getText());\n            }\n            else {\n                this.setTextInternal(\"\");\n            }\n        }",
+        replace: "            this.pushUndoSnapshot();\n            this.historyDrafts.push(structuredClone(this.state)); // hapilon: __hapiDraftsNav\n            if (this.historyDrafts.length > 10)\n                this.historyDrafts.shift();\n        }\n        this.historyIndex = newIndex;\n        if (this.historyIndex === -1) {\n            const draft = this.historyDrafts.pop();\n            if (draft) {\n                this.state = draft;\n                this.state.cursorLine = this.state.lines.length - 1;\n                this.setCursorCol((this.state.lines[this.state.cursorLine] ?? \"\").length);\n                this.preferredVisualCol = null;\n                this.snappedFromCursorCol = null;\n                this.scrollOffset = 0;\n                if (this.onChange)\n                    this.onChange(this.getText());\n            }\n            else {\n                this.setTextInternal(\"\");\n            }\n        }",
+        occurrences: 1,
+        marker: HAPI_DRAFTS_NAV_MARKER,
+    },
+    {
+        package: "@earendil-works/pi-tui",
+        file: "dist/components/editor.js",
+        find: "    exitHistoryBrowsing() {\n        this.historyIndex = -1;\n        this.historyDraft = null;\n    }",
+        replace: "    exitHistoryBrowsing() {\n        this.historyIndex = -1; // hapilon: __hapiDraftsExit\n    }\n    // hapilon: __hapiDraftsSwap\n    swapHistoryDraft() {\n        const draft = this.historyDrafts.pop();\n        if (this.getText() !== \"\")\n            this.historyDrafts.push(structuredClone(this.state));\n        this.lastAction = null;\n        this.state = draft;\n        this.state.cursorLine = this.state.lines.length - 1;\n        this.setCursorCol((this.state.lines[this.state.cursorLine] ?? \"\").length);\n        this.preferredVisualCol = null;\n        this.snappedFromCursorCol = null;\n        this.scrollOffset = 0;\n        if (this.onChange)\n            this.onChange(this.getText());\n    }",
+        occurrences: 1,
+        marker: HAPI_DRAFTS_EXIT_MARKER,
+    },
+    {
+        package: "@earendil-works/pi-tui",
+        file: "dist/components/editor.js",
+        find: "            else if (this.isOnLastVisualLine()) {\n                // Already at bottom - jump to end of line\n                this.moveToLineEnd();\n            }\n            else {\n                this.moveCursor(1, 0);\n            }\n            return;\n        }\n        if (kb.matches(data, \"tui.editor.cursorRight\")) {",
+        replace: "            else if (this.isOnLastVisualLine() && this.historyDrafts.length > 0) {\n                this.swapHistoryDraft(); // hapilon: __hapiDraftsDown\n            }\n            else if (this.isOnLastVisualLine()) {\n                // Already at bottom - jump to end of line\n                this.moveToLineEnd();\n            }\n            else {\n                this.moveCursor(1, 0);\n            }\n            return;\n        }\n        if (kb.matches(data, \"tui.editor.cursorRight\")) {",
+        occurrences: 1,
+        marker: HAPI_DRAFTS_DOWN_MARKER,
+    },
+    {
+        file: PI_BUNDLE_CHUNKS,
+        signature: "navigateHistory",
+        find: "historyIndex=-1;historyDraft=null;",
+        replace: "historyIndex=-1;historyDrafts=[]/* hapilon: __hapiDraftsInit */;",
+        occurrences: 1,
+        marker: HAPI_DRAFTS_INIT_MARKER,
+    },
+    {
+        file: PI_BUNDLE_CHUNKS,
+        signature: "navigateHistory",
+        find: "this.pushUndoSnapshot(),this.historyDraft=structuredClone(this.state)),this.historyIndex=newIndex,this.historyIndex===-1){let draft=this.historyDraft;this.historyDraft=null,draft?(this.state=draft,this.preferredVisualCol=null,",
+        replace: "this.pushUndoSnapshot(),this.historyDrafts.push(structuredClone(this.state)),this.historyDrafts.length>10&&this.historyDrafts.shift()/* hapilon: __hapiDraftsNav */),this.historyIndex=newIndex,this.historyIndex===-1){let draft=this.historyDrafts.pop();draft?(this.state=draft,this.state.cursorLine=this.state.lines.length-1,this.setCursorCol((this.state.lines[this.state.cursorLine]??\"\").length),this.preferredVisualCol=null,",
+        occurrences: 1,
+        marker: HAPI_DRAFTS_NAV_MARKER,
+    },
+    {
+        file: PI_BUNDLE_CHUNKS,
+        signature: "navigateHistory",
+        find: "exitHistoryBrowsing(){this.historyIndex=-1,this.historyDraft=null}",
+        replace: "exitHistoryBrowsing(){this.historyIndex=-1/* hapilon: __hapiDraftsExit */}swapHistoryDraft(){let draft=this.historyDrafts.pop();this.getText()!==\"\"&&this.historyDrafts.push(structuredClone(this.state)),this.lastAction=null,this.state=draft,this.state.cursorLine=this.state.lines.length-1,this.setCursorCol((this.state.lines[this.state.cursorLine]??\"\").length),this.preferredVisualCol=null,this.snappedFromCursorCol=null,this.scrollOffset=0,this.onChange&&this.onChange(this.getText())/* hapilon: __hapiDraftsSwap */}",
+        occurrences: 1,
+        marker: HAPI_DRAFTS_EXIT_MARKER,
+    },
+    {
+        file: PI_BUNDLE_CHUNKS,
+        signature: "navigateHistory",
+        find: "this.historyIndex>-1&&this.isOnLastVisualLine()?this.navigateHistory(1):this.isOnLastVisualLine()?this.moveToLineEnd():this.moveCursor(1,0)",
+        replace: "this.historyIndex>-1&&this.isOnLastVisualLine()?this.navigateHistory(1):this.isOnLastVisualLine()?this.historyDrafts.length>0?this.swapHistoryDraft()/* hapilon: __hapiDraftsDown */:this.moveToLineEnd():this.moveCursor(1,0)",
+        occurrences: 1,
+        marker: HAPI_DRAFTS_DOWN_MARKER,
     },
 ];
 /**
