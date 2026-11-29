@@ -9,6 +9,7 @@ import { join } from "node:path";
 import { Effect } from "effect";
 import { coreRunBg } from "../hpl-orchestra/core.js";
 import { buildPaneRunArgv, buildPaneRunCommand, defaultSpawn, paneRun, paneSplit, paneSplitEnvArgs, } from "../hpl-orchestra/herdr.js";
+import { parseTierReference } from "../hpl-model-tiers/resolved.js";
 import { safeAddress } from "./peers.js";
 /** 名字：第一个词，不含空白和冒号 */
 const looksLikeModel = (token, strictOnly) => token.includes("/") || token.startsWith("tier:") || (!strictOnly && /^[\w.+-]+(:\w+)?$/.test(token));
@@ -85,6 +86,10 @@ export function takePendingName(dirs, address) {
     const name = readFileSync(path, "utf8").trim();
     rmSync(path, { force: true });
     return name || undefined;
+}
+/** 交接里点名的模型 → provider/id[:thinking]；tier 指代（含序号）交给档位解析器，越界回落档位[0] */
+export function requestedModelSpec(requested, resolveTier) {
+    return parseTierReference(requested) ? resolveTier(requested) ?? requested : requested;
 }
 /** hc 的终端名只收 ASCII（a-z 0-9 - _ .）；中文名字走 session 名，终端名退成时间戳 */
 export function terminalNames(name, now = Date.now()) {

@@ -91,6 +91,12 @@ describe("提交前提示", () => {
 });
 
 describe("hpl-work-with 分组", () => {
+  it("中文组名同字数不撞车：后端组、前端组各是一个组", () => {
+    const dirs = makeDirs();
+    createGroup(dirs, "后端组", "t1");
+    createGroup(dirs, "前端组", "t2");
+    assert.deepEqual(listGroups(dirs).map((g) => g.name).sort(), ["前端组", "后端组"]);
+  });
   it("建组、入组、退出；空组自动删除", () => {
     const dirs = makeDirs();
     createGroup(dirs, "后端组", "t1");

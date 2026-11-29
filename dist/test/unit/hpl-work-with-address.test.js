@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, it } from "node:test";
-import { parseAt, terminalNames, takePendingName, writePendingName } from "../../extensions/hpl-work-with/address.js";
+import { parseAt, requestedModelSpec, terminalNames, takePendingName, writePendingName } from "../../extensions/hpl-work-with/address.js";
 describe("@ 语法", () => {
     it("@new：名字、可选模型、任务；冒号中英文都认", () => {
         assert.deepEqual(parseAt("@new 后端：把 CRUD 补上，带测试"), { kind: "new", target: "后端", task: "把 CRUD 补上，带测试" });
@@ -47,5 +47,15 @@ describe("@new 的名字交接", () => {
         writePendingName(dirs, "w1:p2", " 后端 ");
         assert.equal(takePendingName(dirs, "w1:p2"), "后端");
         assert.equal(takePendingName(dirs, "w1:p2"), undefined);
+    });
+});
+describe("交接点名的模型", () => {
+    it("tier 指代（含序号）交给档位解析器，其余原样返回", () => {
+        const seen = [];
+        const resolve = (spec) => { seen.push(spec); return spec === "tier:sonnet[1]" ? "deepseek/deepseek-chat" : undefined; };
+        assert.equal(requestedModelSpec("tier:sonnet[1]", resolve), "deepseek/deepseek-chat");
+        assert.equal(requestedModelSpec("tier:opus", resolve), "tier:opus");
+        assert.equal(requestedModelSpec("zai/glm-5.3-flash:high", resolve), "zai/glm-5.3-flash:high");
+        assert.deepEqual(seen, ["tier:sonnet[1]", "tier:opus"]);
     });
 });

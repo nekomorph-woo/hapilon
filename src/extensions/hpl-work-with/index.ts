@@ -3,9 +3,8 @@ import { Effect } from "effect";
 import { hostAddress, resolveHost } from "../hpl-orchestra/host.js";
 import { newMailId, postMail, registerInboxHandler, startInboxPolling, stopInboxPolling, type MailMessage } from "./inbox.js";
 import { deliverWhenIdle, parseContract, renderHandback, renderHandoff, resolveTarget } from "./handoff.js";
-import { launchPeer, parseAt, takePendingName, waitForPeer } from "./address.js";
-import { resolveRoleModel, resolveTierModelByTier, type ModelTier } from "../hpl-orchestra/herdr.js";
-import { parseTierReference } from "../hpl-model-tiers/resolved.js";
+import { launchPeer, parseAt, requestedModelSpec, takePendingName, waitForPeer } from "./address.js";
+import { resolveRoleModel } from "../hpl-orchestra/herdr.js";
 import {
   createGroup,
   defaultDirs,
@@ -23,14 +22,6 @@ import {
 } from "./peers.js";
 
 const WIDGET_KEY = "hapi-ww";
-
-/** 交接里点名的模型 → provider/id[:thinking]；tier 指代查档位表，解析不出按原文比 */
-function requestedModelSpec(requested: string | undefined): string | undefined {
-  if (!requested) return undefined;
-  const reference = parseTierReference(requested);
-  if (!reference) return requested;
-  return resolveTierModelByTier(reference.tier as ModelTier);
-}
 
 /**
  * /ww：其他 hapi 会话的存在感与分组。只在 herdr 面板或 herdr-core 终端里启用——
@@ -122,7 +113,7 @@ export default function workWith(pi: ExtensionAPI): void {
     registerInboxHandler(["handoff"], (msg) => {
       // 用户点名的模型和当前不同：只提示，不替人切。tier 指代先解析成具体模型再比
       const current = ctx.model ? `${ctx.model.provider}/${ctx.model.id}` : "";
-      const wanted = requestedModelSpec(msg.requestedModel);
+      const wanted = msg.requestedModel ? requestedModelSpec(msg.requestedModel, (spec) => resolveRoleModel(spec)) : undefined;
       if (wanted && current && !wanted.startsWith(current)) {
         ctx.ui.notify(`[ww] 交接要求模型 ${msg.requestedModel}，当前 ${current}，请 /model 切换`, "warning");
       }
@@ -284,6 +275,68 @@ export default function workWith(pi: ExtensionAPI): void {
     },
     execute: async (_id, params, _signal, _onUpdate, ctx) =>
       sendContract(ctx, "handback", params.to, params.summary, params as Record<string, unknown>),
+  });
+
+  // 成员先全部解析再动手：有一个找不到就不改任何组
+  const groupAction = (ctx: ExtensionContext, params: Record<string, unknown>) => {
+    const action = String(params.action ?? "");
+    if (action === "list") {
+      return { details: {}, content: [{ type: "text" as const, text: JSON.stringify(listGroups(dirs), undefined, 2) }] };
+    }
+    const group = typeof params.group === "string" ? params.group.trim() : "";
+    if (!group) return error(`${action} 要带组名（group）`);
+    const wanted = Array.isArray(params.members) ? params.members.map(String) : [];
+    const targets = wanted.length > 0 ? wanted : [address];
+    const peers = listPeers(dirs, { self: address, cwd: ctx.cwd });
+    const resolved: string[] = [];
+    for (const target of targets) {
+      // 自己不在 peers 列表里（列表排除本会话），点名自己或写 me 都直接认
+      if (target === address || target === "me" || target === me) {
+        resolved.push(address);
+        continue;
+      }
+      const found = resolveTarget(peers, target);
+      if (!found.ok) return error(`成员 ${target} 没解析：${found.error}`);
+      resolved.push(found.peer.address);
+    }
+    try {
+      if (action === "new") createGroup(dirs, group, address);
+      else if (action !== "join" && action !== "leave") return error(`未知 action ${action}，可用：new / join / leave / list`);
+      for (const member of resolved) {
+        if (action === "leave") leaveGroups(dirs, member);
+        else joinGroup(dirs, group, member);
+      }
+    } catch (err) {
+      return error(err instanceof Error ? err.message : String(err));
+    }
+    const after = action === "leave" ? undefined : listGroups(dirs).find((g) => g.name === group);
+    return {
+      details: {},
+      content: [{
+        type: "text" as const,
+        text: action === "leave"
+          ? `已退组：${resolved.join("、")}`
+          : `组 ${group}：${after?.members.map((m) => peers.find((p) => p.address === m)?.name ?? m).join("、") ?? ""}`,
+      }],
+    };
+  };
+
+  pi.registerTool({
+    name: "ww_group",
+    label: "把会话编成一组",
+    description:
+      "把几个 hapi 会话编成一组（new），把会话加进已有的组（join），或让会话退组（leave）；list 列出所有组。"
+      + "成员用地址或名字（ww_peers 里拿），可以一次给多个；不给 members 就是自己。一个会话同时只在一个组里，加进新组即离开旧组。",
+    parameters: {
+      type: "object",
+      properties: {
+        action: { type: "string", description: "new / join / leave / list" },
+        group: { type: "string", description: "组名，list 以外的动作必填" },
+        members: { type: "array", items: { type: "string" }, description: "成员地址或名字；不给、或写自己的地址，就是自己" },
+      },
+      required: ["action"],
+    },
+    execute: async (_id, params, _signal, _onUpdate, ctx) => groupAction(ctx, params as Record<string, unknown>),
   });
 
   pi.registerTool({

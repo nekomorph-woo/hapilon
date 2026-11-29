@@ -5,6 +5,7 @@
  * 文件系统根目录由调用方传入，测试不碰真实的 HAPILON_HOME。
  */
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { basename, join } from "node:path";
 import { Effect } from "effect";
 import { hapilonHome } from "../../config/hapilon-home.js";
@@ -86,7 +87,9 @@ export function renamePeer(dirs, address, name) {
     registerPeer(dirs, updated);
     return updated;
 }
-const groupPath = (dirs, name) => join(dirs.groups, `${safeAddress(name)}.json`);
+/** 组文件名：ASCII 名原样；中文名逐字变下划线会撞车（后端组、前端组都是 ___），改用名字摘要 */
+const groupFile = (name) => (/^[A-Za-z0-9_.-]+$/.test(name) ? name : `g-${createHash("sha1").update(name).digest("hex").slice(0, 10)}`);
+const groupPath = (dirs, name) => join(dirs.groups, `${groupFile(name)}.json`);
 export function listGroups(dirs) {
     if (!existsSync(dirs.groups))
         return [];

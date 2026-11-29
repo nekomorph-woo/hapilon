@@ -17,6 +17,7 @@ import {
   paneSplitEnvArgs,
   type SpawnFn,
 } from "../hpl-orchestra/herdr.js";
+import { parseTierReference } from "../hpl-model-tiers/resolved.js";
 import { safeAddress, type PeerHost, type WorkWithDirs } from "./peers.js";
 
 export interface AtCommand {
@@ -100,6 +101,11 @@ export function takePendingName(dirs: WorkWithDirs, address: string): string | u
 }
 
 export type LaunchResult = { address: string } | { error: string };
+
+/** 交接里点名的模型 → provider/id[:thinking]；tier 指代（含序号）交给档位解析器，越界回落档位[0] */
+export function requestedModelSpec(requested: string, resolveTier: (spec: string) => string | undefined): string {
+  return parseTierReference(requested) ? resolveTier(requested) ?? requested : requested;
+}
 
 /** hc 的终端名只收 ASCII（a-z 0-9 - _ .）；中文名字走 session 名，终端名退成时间戳 */
 export function terminalNames(name: string, now: number = Date.now()): string[] {
