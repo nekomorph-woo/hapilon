@@ -14,7 +14,7 @@ import { collectUpward, readHapilonMd, readRules, } from "../../shared/files.js"
 import { existsSync } from "node:fs";
 import { xmlEscape } from "../../shared/format.js";
 import { wrapSystemPrompt } from "./xml.js";
-import { ROLE_TEXT, CUSTOM_TOOLS_NOTE, buildPiDocText, buildMcpSectionText, BUILTIN_GUIDELINES, CODE_STYLE_TEXT, COMMIT_DISCIPLINE_TEXT, ROLE_COMMIT_BOUNDARY_TEXT, WORKFLOW_TEXT, CONFIRM_BEFORE_BUILDING_TEXT, SKILL_ROUTING_TEXT, WRITING_STYLE_TEXT, BUILTIN_RULES, } from "./sections.js";
+import { ROLE_TEXT, CUSTOM_TOOLS_NOTE, buildPiDocText, buildMcpSectionText, BUILTIN_GUIDELINES, CODE_STYLE_TEXT, COMMIT_DISCIPLINE_TEXT, ROLE_COMMIT_BOUNDARY_TEXT, WORKFLOW_TEXT, CONFIRM_BEFORE_BUILDING_TEXT, SKILL_ROUTING_TEXT, COLLABORATION_MODES_TEXT, WRITING_STYLE_TEXT, BUILTIN_RULES, } from "./sections.js";
 import { getPolicySection } from "../hpl-effect-policy/bridge.js";
 import { hapilonHome } from "../../config/hapilon-home.js";
 import { getAddedDirs } from "../hpl-add-dir/bridge.js";
@@ -121,6 +121,10 @@ export function buildWritingStyleSection() {
 export function buildSkillRoutingSection() {
     // 纯常量正文（无用户输入），不经过 xmlEscape——与 buildCommitDisciplineSection 同策略
     return `<skill_routing>\n${SKILL_ROUTING_TEXT}\n</skill_routing>`;
+}
+export function buildCollaborationModesSection() {
+    // 纯常量正文（无用户输入），不经过 xmlEscape——与 buildSkillRoutingSection 同策略
+    return `<collaboration_modes>\n${COLLABORATION_MODES_TEXT}\n</collaboration_modes>`;
 }
 export function buildPiDocSection() {
     return `<pi_documentation>\n${buildPiDocText()}\n</pi_documentation>`;
@@ -284,6 +288,7 @@ export function assembleSystemPrompt(opts) {
     const workflowSection = buildWorkflowSection(teamSection === "");
     const writingStyleSection = buildWritingStyleSection();
     const skillRoutingSection = buildSkillRoutingSection();
+    const collaborationModesSection = buildCollaborationModesSection();
     const piDocSection = buildPiDocSection();
     const hapilonInstructions = buildHapilonInstructions(hapilonMd);
     const hapilonRulesSection = buildHapilonRules(hapilonRules);
@@ -307,6 +312,7 @@ export function assembleSystemPrompt(opts) {
         workflowSection,
         writingStyleSection,
         skillRoutingSection,
+        collaborationModesSection,
         piDocSection,
         hapilonInstructions,
         hapilonRulesSection,

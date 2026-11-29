@@ -34,6 +34,7 @@ import {
   WORKFLOW_TEXT,
   CONFIRM_BEFORE_BUILDING_TEXT,
   SKILL_ROUTING_TEXT,
+  COLLABORATION_MODES_TEXT,
   WRITING_STYLE_TEXT,
   BUILTIN_RULES,
 } from "./sections.js";
@@ -204,6 +205,11 @@ export function buildWritingStyleSection(): string {
 export function buildSkillRoutingSection(): string {
   // 纯常量正文（无用户输入），不经过 xmlEscape——与 buildCommitDisciplineSection 同策略
   return `<skill_routing>\n${SKILL_ROUTING_TEXT}\n</skill_routing>`;
+}
+
+export function buildCollaborationModesSection(): string {
+  // 纯常量正文（无用户输入），不经过 xmlEscape——与 buildSkillRoutingSection 同策略
+  return `<collaboration_modes>\n${COLLABORATION_MODES_TEXT}\n</collaboration_modes>`;
 }
 
 export function buildPiDocSection(): string {
@@ -422,6 +428,7 @@ export function assembleSystemPrompt(opts: AssembleOptions): string {
   const workflowSection = buildWorkflowSection(teamSection === "");
   const writingStyleSection = buildWritingStyleSection();
   const skillRoutingSection = buildSkillRoutingSection();
+  const collaborationModesSection = buildCollaborationModesSection();
   const piDocSection = buildPiDocSection();
   const hapilonInstructions = buildHapilonInstructions(hapilonMd);
   const hapilonRulesSection = buildHapilonRules(hapilonRules);
@@ -447,6 +454,7 @@ export function assembleSystemPrompt(opts: AssembleOptions): string {
     workflowSection,
     writingStyleSection,
     skillRoutingSection,
+    collaborationModesSection,
     piDocSection,
     hapilonInstructions,
     hapilonRulesSection,

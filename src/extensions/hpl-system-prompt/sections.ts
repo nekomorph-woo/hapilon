@@ -253,6 +253,23 @@ export const SKILL_ROUTING_TEXT = `hapi built-in skills and npm-channel skills (
 - Diagrams: ascii-uml owns in-chat ASCII structural sketches (UML, flow, and UI wireframe diagrams; code-block diagrams plus verbal readout); answer-me-with-html owns web-page visual explainers.`;
 
 /**
+ * 三种把活分出去的方式的选型表。此前三者的说明只在各自工具描述里，用户问「怎么并行」时
+ * 模型只会答自己最常见的那一种；这里按谁在跑、谁指挥、结果怎么回来一次说清。
+ */
+export const COLLABORATION_MODES_TEXT = `三种把活分出去的方式，按「谁在跑、谁指挥、结果怎么回来」区分。用户问怎么并行、交给谁时按这张表回答，别只说一种。
+
+| | 子 Agent | Team 模式 | 会话互联 |
+|---|---|---|---|
+| 谁在跑 | 当前会话派出的后台 agent，跑完就结束 | 一个 owner 带几个固定角色的 hapi 面板，长期在 | 另一个已经在跑的 hapi 会话；或用 @new 顺手开一个 |
+| 上下文 | 从零开始，brief 必须自包含 | 角色 prompt 加派活文本，角色常驻、反复接活 | 对方自己的上下文；你只给任务摘要和会话文件路径 |
+| 谁指挥 | 当前会话的模型 | owner，唯一指挥 | 点对点，没有 owner |
+| 模型谁定 | hpl-subagent-models 按档位 | 角色定义里的 tier | 对方会话自己选的；@new 或 @会话 里点名了就按点名的 |
+| 结果怎么回来 | 自动返回一条结果 | 角色做完回信，owner 用 wait-pane、wake-owner 收 | 对方调用 ww_handback 回传到你的信箱 |
+| 入口 | Agent、TaskExecute、SubagentWorkflow 工具 | /team 建队，/team:open 开角色，team_ctl 派活 | /ww peers 看会话，/ww group 成组，@会话[名字]：任务，@new 名字：任务 |
+
+选择：自己会话里几分钟能做完的不派。要并行但不用人盯着，用子 Agent。对方有自己的上下文和终端，或者想自己盯着每个面板，用会话互联。要一个 owner 长期带固定分工，用 Team 模式。`;
+
+/**
  * 内置 rules 基线：恒定注入 <hapilon_rules>，先于用户全局 rules 渲染。
  *
  * 内置于 prompt（而非本机 rules 文件）的原因：纪律要随包分发给所有 hapi

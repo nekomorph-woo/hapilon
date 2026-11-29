@@ -12,8 +12,8 @@ import { tmpdir, homedir } from "node:os";
 import { join } from "node:path";
 import { xmlEscape } from "../../shared/format.js";
 import { wrapSystemPrompt } from "../../extensions/hpl-system-prompt/xml.js";
-import { ROLE_TEXT, CUSTOM_TOOLS_NOTE, buildPiDocText, buildRunModeText, BUILTIN_GUIDELINES, COMMIT_DISCIPLINE_TEXT, ROLE_COMMIT_BOUNDARY_TEXT, WORKFLOW_TEXT, SKILL_ROUTING_TEXT, } from "../../extensions/hpl-system-prompt/sections.js";
-import { buildRoleSection, buildCodeStyleSection, buildCommitDisciplineSection, buildRoleCommitBoundarySection, buildWorkflowSection, buildToolsSection, buildCustomToolsNote, buildGuidelinesSection, buildPiDocSection, buildHapilonInstructions, buildHapilonRules, buildContextSection, buildSkillsSection, buildAppendSection, buildExternalDirsSection, buildEnvironmentSection, buildDomainGlossarySection, buildVisionDelegationSection, assembleSystemPrompt, collectHapilonContext, } from "../../extensions/hpl-system-prompt/assemble.js";
+import { ROLE_TEXT, CUSTOM_TOOLS_NOTE, buildPiDocText, buildRunModeText, BUILTIN_GUIDELINES, COMMIT_DISCIPLINE_TEXT, ROLE_COMMIT_BOUNDARY_TEXT, WORKFLOW_TEXT, SKILL_ROUTING_TEXT, COLLABORATION_MODES_TEXT, } from "../../extensions/hpl-system-prompt/sections.js";
+import { buildCollaborationModesSection, buildRoleSection, buildCodeStyleSection, buildCommitDisciplineSection, buildRoleCommitBoundarySection, buildWorkflowSection, buildToolsSection, buildCustomToolsNote, buildGuidelinesSection, buildPiDocSection, buildHapilonInstructions, buildHapilonRules, buildContextSection, buildSkillsSection, buildAppendSection, buildExternalDirsSection, buildEnvironmentSection, buildDomainGlossarySection, buildVisionDelegationSection, assembleSystemPrompt, collectHapilonContext, } from "../../extensions/hpl-system-prompt/assemble.js";
 import hplSystemPrompt from "../../extensions/hpl-system-prompt/index.js";
 import { setAddedDirs, resetAddedDirs } from "../../extensions/hpl-add-dir/bridge.js";
 import { fillOrchestratorSection } from "../../extensions/hpl-orchestra/roles.js";
@@ -235,6 +235,16 @@ describe("buildRoleCommitBoundarySection", () => {
     it("正常路径: 常量正文无 < > & ，无转义需求", () => {
         assert.equal(buildRoleCommitBoundarySection(), buildRoleCommitBoundarySection());
         assert.doesNotMatch(ROLE_COMMIT_BOUNDARY_TEXT, /[<>&]/, "常量正文不含 XML 特殊字符");
+    });
+});
+describe("buildCollaborationModesSection", () => {
+    it("三种分活方式都在表里，各带入口；常量正文不需要转义", () => {
+        const result = buildCollaborationModesSection();
+        assert.ok(result.startsWith("<collaboration_modes>") && result.endsWith("</collaboration_modes>"));
+        for (const word of ["子 Agent", "Team 模式", "会话互联", "Agent、TaskExecute、SubagentWorkflow", "/team:open", "team_ctl", "@会话[名字]", "@new 名字", "ww_handback", "wait-pane"]) {
+            assert.ok(COLLABORATION_MODES_TEXT.includes(word), `提及 ${word}`);
+        }
+        assert.doesNotMatch(COLLABORATION_MODES_TEXT, /[<>&]/, "常量正文不含 XML 特殊字符");
     });
 });
 describe("buildRoleSection", () => {
