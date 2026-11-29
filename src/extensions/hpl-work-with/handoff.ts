@@ -51,6 +51,7 @@ export function renderHandoff(msg: MailMessage): string {
   return [
     `<handoff from="${msg.from}" name="${msg.senderName ?? msg.from}" id="${msg.id}">`,
     `任务：${msg.text}`,
+    ...(msg.requestedModel ? [`要求模型：${msg.requestedModel}`] : []),
     `改了哪些文件：${c ? list(c.filesChanged) : "（未给）"}`,
     `怎么验证：${c?.howToVerify ?? "（未给）"}`,
     `没做完什么：${c ? c.unfinished || "无" : "（未给）"}`,

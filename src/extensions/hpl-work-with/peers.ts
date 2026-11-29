@@ -59,7 +59,7 @@ export interface ListOptions {
   aliveOf?: (pid: number) => boolean;
 }
 
-const safeName = (value: string): string => value.replace(/[^A-Za-z0-9_.-]/g, "_");
+export const safeAddress = (value: string): string => value.replace(/[^A-Za-z0-9_.-]/g, "_");
 
 const readJson = <T>(path: string): T | undefined => {
   if (!existsSync(path)) return undefined;
@@ -89,11 +89,11 @@ export const hostStatus: StatusOf = (peer) => {
 };
 
 export function registerPeer(dirs: WorkWithDirs, peer: PeerRecord): void {
-  writeJson(join(dirs.peers, `${safeName(peer.address)}.json`), peer);
+  writeJson(join(dirs.peers, `${safeAddress(peer.address)}.json`), peer);
 }
 
 export function unregisterPeer(dirs: WorkWithDirs, address: string): void {
-  rmSync(join(dirs.peers, `${safeName(address)}.json`), { force: true });
+  rmSync(join(dirs.peers, `${safeAddress(address)}.json`), { force: true });
 }
 
 function readPeerFile(path: string): PeerRecord | undefined {
@@ -126,14 +126,14 @@ export function listPeers(dirs: WorkWithDirs, options: ListOptions): Peer[] {
 }
 
 export function renamePeer(dirs: WorkWithDirs, address: string, name: string): PeerRecord | undefined {
-  const record = readPeerFile(join(dirs.peers, `${safeName(address)}.json`));
+  const record = readPeerFile(join(dirs.peers, `${safeAddress(address)}.json`));
   if (!record) return undefined;
   const updated = { ...record, name };
   registerPeer(dirs, updated);
   return updated;
 }
 
-const groupPath = (dirs: WorkWithDirs, name: string): string => join(dirs.groups, `${safeName(name)}.json`);
+const groupPath = (dirs: WorkWithDirs, name: string): string => join(dirs.groups, `${safeAddress(name)}.json`);
 
 export function listGroups(dirs: WorkWithDirs): GroupRecord[] {
   if (!existsSync(dirs.groups)) return [];

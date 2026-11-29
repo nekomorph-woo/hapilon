@@ -36,6 +36,7 @@ export function isMailMessage(value) {
         && optionalString("handoffId")
         && optionalString("senderSessionPath")
         && optionalString("senderName")
+        && optionalString("requestedModel")
         && (msg.contract === undefined || isContract(msg.contract));
 }
 export function inboxDir() {

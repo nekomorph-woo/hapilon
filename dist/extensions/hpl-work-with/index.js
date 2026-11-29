@@ -2,8 +2,20 @@ import { Effect } from "effect";
 import { hostAddress, resolveHost } from "../hpl-orchestra/host.js";
 import { newMailId, postMail, registerInboxHandler, startInboxPolling, stopInboxPolling } from "./inbox.js";
 import { deliverWhenIdle, parseContract, renderHandback, renderHandoff, resolveTarget } from "./handoff.js";
+import { launchPeer, parseAt, takePendingName, waitForPeer } from "./address.js";
+import { resolveRoleModel, resolveTierModelByTier } from "../hpl-orchestra/herdr.js";
+import { parseTierReference } from "../hpl-model-tiers/resolved.js";
 import { createGroup, defaultDirs, formatPeersTable, groupOf, joinGroup, leaveGroups, listGroups, listPeers, registerPeer, unregisterPeer, } from "./peers.js";
 const WIDGET_KEY = "hapi-ww";
+/** 交接里点名的模型 → provider/id[:thinking]；tier 指代查档位表，解析不出按原文比 */
+function requestedModelSpec(requested) {
+    if (!requested)
+        return undefined;
+    const reference = parseTierReference(requested);
+    if (!reference)
+        return requested;
+    return resolveTierModelByTier(reference.tier);
+}
 /**
  * /ww：其他 hapi 会话的存在感与分组。只在 herdr 面板或 herdr-core 终端里启用——
  * 普通终端里没有宿主编址，会话之间互相找不到。
@@ -36,13 +48,48 @@ export default function workWith(pi) {
         ctx.ui.setWidget(WIDGET_KEY, formatPeersTable(listPeers(dirs, { self: address, cwd: ctx.cwd }), ctx.cwd, listGroups(dirs)));
     };
     pi.on("session_start", (_event, ctx) => {
+        // @new 开出来的会话把自己点名带过来的名字设成 session 名，只在没有名字时用
+        if (!pi.getSessionName()) {
+            const pending = takePendingName(dirs, address);
+            if (pending)
+                pi.setSessionName(pending);
+        }
         registerPeer(dirs, record(ctx));
         registerInbox(pi, ctx, () => record(ctx));
     });
     // 模型切换和最近一条消息都随回合开始落盘，状态不写文件
-    pi.on("input", (event) => {
-        // hc send 会把文本包成 <hc from="...">…</hc>，记录里只留正文
-        lastUserMessage = event.text.replace(/^<hc from="[^"]*">/, "").replace(/<\/hc>$/, "");
+    pi.on("input", async (event, ctx) => {
+        // hc send 会把文本包成 <hc from="...">…</hc>，先剥掉再解析和记录
+        const text = event.text.replace(/^<hc from="[^"]*">/, "").replace(/<\/hc>$/, "");
+        const at = parseAt(text);
+        if (!at) {
+            lastUserMessage = text;
+            return { action: "continue" };
+        }
+        // @ 语法不进本会话模型的原样文本，改写成「让模型调 ww_handoff」：契约由模型从任务里整理，只有一条校验路径
+        let target = at.target;
+        let label = "会话";
+        if (at.kind === "new") {
+            const model = at.model ? resolveRoleModel(at.model) : undefined;
+            const launched = launchPeer(dirs, { host: peerHost, cwd: ctx.cwd, name: at.target, model });
+            if ("error" in launched) {
+                ctx.ui.notify(`[ww] ${launched.error}`, "error");
+                return { action: "handled" };
+            }
+            await waitForPeer(dirs, launched.address);
+            const mine = groupOf(dirs, me);
+            if (mine)
+                joinGroup(dirs, mine.name, launched.address);
+            target = launched.address;
+            label = "新会话";
+            ctx.ui.notify(`[ww] 已开新会话 ${at.target}（${launched.address}）${at.model ? `，模型 ${model ?? "默认"}` : ""}`, "info");
+        }
+        // @new 的模型已经在拉起时给了新会话，交接里不再要求；只有交给已有会话时才带
+        const modelLine = at.model && at.kind === "peer" ? `，要求模型 ${at.model}` : "";
+        return {
+            action: "transform",
+            text: `用 ww_handoff 把下面这件事交给${label}「${at.target}」（地址 ${target}）${modelLine}。三条契约从任务描述里整理，整理不出的在字段里写明「用户未指定」。只做这一件事。\n任务：${at.task}`,
+        };
     });
     pi.on("turn_start", (_event, ctx) => registerPeer(dirs, record(ctx)));
     pi.on("session_shutdown", () => {
@@ -55,9 +102,17 @@ export default function workWith(pi) {
         const send = (text) => api.sendUserMessage(text, { deliverAs: "followUp" });
         const post = (msg) => Effect.runSync(Effect.either(postMail(msg)));
         startInboxPolling(ctx);
-        registerInboxHandler(["handoff"], (msg) => deliverWhenIdle(isIdle, send, renderHandoff(msg), () => {
-            post({ id: newMailId(), from: me, to: msg.from, kind: "ack", text: "已送达", handoffId: msg.id, senderName: self().name });
-        }));
+        registerInboxHandler(["handoff"], (msg) => {
+            // 用户点名的模型和当前不同：只提示，不替人切。tier 指代先解析成具体模型再比
+            const current = ctx.model ? `${ctx.model.provider}/${ctx.model.id}` : "";
+            const wanted = requestedModelSpec(msg.requestedModel);
+            if (wanted && current && !wanted.startsWith(current)) {
+                ctx.ui.notify(`[ww] 交接要求模型 ${msg.requestedModel}，当前 ${current}，请 /model 切换`, "warning");
+            }
+            return deliverWhenIdle(isIdle, send, renderHandoff(msg), () => {
+                post({ id: newMailId(), from: me, to: msg.from, kind: "ack", text: "已送达", handoffId: msg.id, senderName: self().name });
+            });
+        });
         registerInboxHandler(["handback"], (msg) => deliverWhenIdle(isIdle, send, renderHandback(msg)));
         registerInboxHandler(["ack"], (msg) => Effect.sync(() => {
             ctx.ui.notify(`[ww] 交接 ${msg.handoffId} 已送达 ${msg.senderName ?? msg.from}（${msg.from}）`, "info");
@@ -144,7 +199,7 @@ export default function workWith(pi) {
         };
         const msg = kind === "handback"
             ? { ...base, handoffId: typeof params.handoffId === "string" ? params.handoffId : undefined, ...(typeof params.commit === "string" && params.commit.trim() ? { reportPath: params.commit.trim() } : {}) }
-            : { ...base };
+            : { ...base, ...(typeof params.requestedModel === "string" && params.requestedModel.trim() ? { requestedModel: params.requestedModel.trim() } : {}) };
         const posted = Effect.runSync(Effect.either(postMail(msg)));
         if (posted._tag === "Left")
             return error(posted.left.message);
@@ -175,6 +230,7 @@ export default function workWith(pi) {
                 filesChanged: { type: "array", items: { type: "string" }, description: "预计改哪些文件" },
                 howToVerify: { type: "string", description: "怎么验证" },
                 unfinished: { type: "string", description: "不包含什么" },
+                requestedModel: { type: "string", description: "可选：用户点名的模型（tier 指代或 provider/id），收方当前不同会提示切换" },
             },
             required: ["target", "task", "filesChanged", "howToVerify", "unfinished"],
         },

@@ -42,6 +42,8 @@ export interface MailMessage {
   /** handoff：发方会话文件，收方要细节时自己读 */
   senderSessionPath?: string;
   senderName?: string;
+  /** 用户点名要收方使用的模型（tier 指代或 provider/id），收方不同时提示切换 */
+  requestedModel?: string;
 }
 
 const MAIL_KINDS: readonly MailKind[] = ["done", "decision", "dispatch", "handoff", "handback", "ack"];
@@ -69,6 +71,7 @@ export function isMailMessage(value: unknown): value is MailMessage {
     && optionalString("handoffId")
     && optionalString("senderSessionPath")
     && optionalString("senderName")
+    && optionalString("requestedModel")
     && (msg.contract === undefined || isContract(msg.contract));
 }
 

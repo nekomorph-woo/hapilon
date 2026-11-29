@@ -15,7 +15,7 @@ export function defaultDirs() {
     const root = join(hapilonHome(), "work-with");
     return { peers: join(root, "peers"), groups: join(root, "groups") };
 }
-const safeName = (value) => value.replace(/[^A-Za-z0-9_.-]/g, "_");
+export const safeAddress = (value) => value.replace(/[^A-Za-z0-9_.-]/g, "_");
 const readJson = (path) => {
     if (!existsSync(path))
         return undefined;
@@ -42,10 +42,10 @@ export const hostStatus = (peer) => {
     return status === "unknown" ? "gone" : status;
 };
 export function registerPeer(dirs, peer) {
-    writeJson(join(dirs.peers, `${safeName(peer.address)}.json`), peer);
+    writeJson(join(dirs.peers, `${safeAddress(peer.address)}.json`), peer);
 }
 export function unregisterPeer(dirs, address) {
-    rmSync(join(dirs.peers, `${safeName(address)}.json`), { force: true });
+    rmSync(join(dirs.peers, `${safeAddress(address)}.json`), { force: true });
 }
 function readPeerFile(path) {
     try {
@@ -79,14 +79,14 @@ export function listPeers(dirs, options) {
     return peers;
 }
 export function renamePeer(dirs, address, name) {
-    const record = readPeerFile(join(dirs.peers, `${safeName(address)}.json`));
+    const record = readPeerFile(join(dirs.peers, `${safeAddress(address)}.json`));
     if (!record)
         return undefined;
     const updated = { ...record, name };
     registerPeer(dirs, updated);
     return updated;
 }
-const groupPath = (dirs, name) => join(dirs.groups, `${safeName(name)}.json`);
+const groupPath = (dirs, name) => join(dirs.groups, `${safeAddress(name)}.json`);
 export function listGroups(dirs) {
     if (!existsSync(dirs.groups))
         return [];
