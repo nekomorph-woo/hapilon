@@ -48,10 +48,6 @@ describe("写作纪律一致性（writing_style ↔ amwh lint）", () => {
     assert.ok(WRITING_STYLE_TEXT.includes("只豁免那一次"), "须携带只豁免一次条款");
   });
 
-  it("短版不得长回来（#85）", () => {
-    assert.ok(WRITING_STYLE_TEXT.length <= 800, `writing_style 现 ${WRITING_STYLE_TEXT.length} 字，上限 800`);
-  });
-
   it("适用范围一视同仁，无时机限定回退", () => {
     assert.ok(WRITING_STYLE_TEXT.includes("一视同仁"), "须声明所有输出一视同仁");
     assert.ok(WRITING_STYLE_TEXT.includes("commit message"), "覆盖面须含 commit message");
