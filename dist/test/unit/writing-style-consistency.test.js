@@ -1,12 +1,13 @@
 // 写作纪律一致性锁：system prompt 的 writing_style 段（sections.ts）是唯一常驻
 // 文风规则（human-voice skill 已移除）。answer-me-with-html 的 STE lint 管页面草稿，
-// 两处管同一件事——此测试锁三个不变量：
+// 两处管同一件事——此测试锁四个不变量：
 // 1. 词表同步——amwh lint 的中文套话表（上游 src/lint/wordlist.zh.js 的 ZH_CLICHES，
 //    下方硬拷贝；re-vendor amwh 时须对照更新）必须是 writing_style 忌口表的子集，
 //    lint 会警告的词 prompt 绝不放过；
-// 2. 口径落位——writing_style 携带「分级判定 + 判定边界 + 唯一豁免」的关键语义，
+// 2. 口径落位——writing_style 携带「分级判定 + 判定边界 + 只豁免一次」的关键语义，
 //    防止回退成零容忍；
-// 3. 适用范围——所有输出一视同仁且无时机限定回退（不得只约束"写方案、长文档时"）。
+// 3. 适用范围——所有输出一视同仁且覆盖 commit message；
+// 4. 体积——#85 把 24 条压到 5 条，规则越长模型越写得像稿子，不得长回来。
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { readFileSync } from "node:fs";
@@ -30,16 +31,19 @@ describe("写作纪律一致性（writing_style ↔ amwh lint）", () => {
             assert.ok(WRITING_STYLE_TEXT.includes(word), `writing_style 缺自有忌口词：${word}`);
         }
     });
-    it("amwh 句法增量在场：轻动词、句长预算、给数、端点、一词一义", () => {
-        for (const marker of ["加以", "予以", "做出", "~35 字", "~6 句", "说了数量就给数", "端点", "键入"]) {
+    it("amwh 句法增量在场：动词优先、给数", () => {
+        for (const marker of ["说了数量就给数", "动词优先"]) {
             assert.ok(WRITING_STYLE_TEXT.includes(marker), `writing_style 缺 amwh 同源规则标记：${marker}`);
         }
     });
     it("分级判定口径在场，无零容忍回退", () => {
         assert.ok(WRITING_STYLE_TEXT.includes("两次以上"), "须写明「两次以上才算违例」");
         assert.equal(WRITING_STYLE_TEXT.includes("出现即删改"), false, "不得回退零容忍口径");
-        assert.ok(WRITING_STYLE_TEXT.includes("判定边界"), "须携带判定边界（引用不在检查范围）");
-        assert.ok(WRITING_STYLE_TEXT.includes("唯一的豁免"), "须携带唯一豁免条款");
+        assert.ok(WRITING_STYLE_TEXT.includes("引用、代码、业务方术语不算"), "须携带判定边界（引用不在检查范围）");
+        assert.ok(WRITING_STYLE_TEXT.includes("只豁免那一次"), "须携带只豁免一次条款");
+    });
+    it("短版不得长回来（#85）", () => {
+        assert.ok(WRITING_STYLE_TEXT.length <= 800, `writing_style 现 ${WRITING_STYLE_TEXT.length} 字，上限 800`);
     });
     it("适用范围一视同仁，无时机限定回退", () => {
         assert.ok(WRITING_STYLE_TEXT.includes("一视同仁"), "须声明所有输出一视同仁");
