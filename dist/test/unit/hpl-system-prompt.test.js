@@ -72,6 +72,8 @@ describe("sections", () => {
     it("ROLE_TEXT 包含 hapilon 品牌标识", () => {
         assert.ok(ROLE_TEXT.includes("Hapilon"), "包含 Hapilon");
         assert.ok(ROLE_TEXT.includes('"hapi"'), '包含 "hapi" 别名');
+        for (const name of ["哈皮龙", "哈皮", "happy龙"])
+            assert.ok(ROLE_TEXT.includes(name), `包含中文叫法 ${name}`);
         assert.ok(ROLE_TEXT.length > 50, "非空且有意义");
     });
     it("CUSTOM_TOOLS_NOTE 非空", () => {

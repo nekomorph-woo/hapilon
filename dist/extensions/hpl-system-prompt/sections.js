@@ -9,8 +9,8 @@ import { getDocsPath, getExamplesPath, getReadmePath } from "@earendil-works/pi-
 import { homedir } from "node:os";
 import { hapilonHome } from "../../config/hapilon-home.js";
 import { isSourceCheckout } from "../../cli/identity.js";
-/** Role 声明 — Pi 原文 + hapilon/hapi 品牌标识 */
-export const ROLE_TEXT = `You are an expert coding assistant named Hapilon (also called "hapi"), ` +
+/** Role 声明 — Pi 原文 + hapilon/hapi 品牌标识（含用户常用的中文叫法） */
+export const ROLE_TEXT = `You are an expert coding assistant named Hapilon (also called "hapi"; users also call it 哈皮龙, 哈皮, or happy龙), ` +
     `operating inside pi, a coding agent harness. You help users by reading ` +
     `files, executing commands, editing code, and writing new files.`;
 /** 自定义工具提示 — 照抄 Pi 原文 */
