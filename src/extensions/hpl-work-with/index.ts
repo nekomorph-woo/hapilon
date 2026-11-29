@@ -15,7 +15,9 @@ import {
   leaveGroups,
   listGroups,
   listPeers,
+  recordSentHandoff,
   registerPeer,
+  repoHint,
   unregisterPeer,
   type PeerRecord,
 } from "./peers.js";
@@ -135,6 +137,21 @@ export default function workWith(pi: ExtensionAPI): void {
     }));
   }
 
+  // 提交前只提示不拦：人在状态行看到，模型在工具输出末尾看到
+  const isCommit = (toolName: string, input: Record<string, unknown>): boolean =>
+    toolName === "bash" && typeof input.command === "string" && /\bgit\b[^\n|;&]*\bcommit\b/.test(input.command);
+  pi.on("tool_call", (event, ctx) => {
+    if (!isCommit(event.toolName, event.input)) return;
+    const hint = repoHint(dirs, { self: me, cwd: ctx.cwd });
+    if (hint) ctx.ui.notify(`[ww] 提交前看一眼：${hint}`, "warning");
+  });
+  pi.on("tool_result", (event, ctx) => {
+    if (!isCommit(event.toolName, event.input)) return;
+    const hint = repoHint(dirs, { self: me, cwd: ctx.cwd });
+    if (!hint) return;
+    return { content: [...event.content, { type: "text" as const, text: `[ww] 提交前提示：${hint}` }] };
+  });
+
   pi.registerCommand("ww", {
     description: "其他 hapi 会话与分组：/ww [peers | close | rename <名字> | group new <组> | group join <组> | group leave | group list]",
     handler: async (args, ctx) => {
@@ -213,6 +230,7 @@ export default function workWith(pi: ExtensionAPI): void {
     // 发方在组里而收方没组时，收方自动入组：交接过的会话就是一组
     const mine = kind === "handoff" ? groupOf(dirs, address) : undefined;
     if (mine && !resolved.peer.group) joinGroup(dirs, mine.name, resolved.peer.address);
+    if (kind === "handoff") recordSentHandoff(dirs, resolved.peer.address, { handoffId: msg.id, filesChanged: contract.contract.filesChanged, at: new Date().toISOString() });
     return {
       details: {},
       content: [{

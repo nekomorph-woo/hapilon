@@ -5,7 +5,7 @@ import { deliverWhenIdle, parseContract, renderHandback, renderHandoff, resolveT
 import { launchPeer, parseAt, takePendingName, waitForPeer } from "./address.js";
 import { resolveRoleModel, resolveTierModelByTier } from "../hpl-orchestra/herdr.js";
 import { parseTierReference } from "../hpl-model-tiers/resolved.js";
-import { createGroup, defaultDirs, formatPeersTable, groupOf, joinGroup, leaveGroups, listGroups, listPeers, registerPeer, unregisterPeer, } from "./peers.js";
+import { createGroup, defaultDirs, formatPeersTable, groupOf, joinGroup, leaveGroups, listGroups, listPeers, recordSentHandoff, registerPeer, repoHint, unregisterPeer, } from "./peers.js";
 const WIDGET_KEY = "hapi-ww";
 /** 交接里点名的模型 → provider/id[:thinking]；tier 指代查档位表，解析不出按原文比 */
 function requestedModelSpec(requested) {
@@ -119,6 +119,23 @@ export default function workWith(pi) {
             return true;
         }));
     }
+    // 提交前只提示不拦：人在状态行看到，模型在工具输出末尾看到
+    const isCommit = (toolName, input) => toolName === "bash" && typeof input.command === "string" && /\bgit\b[^\n|;&]*\bcommit\b/.test(input.command);
+    pi.on("tool_call", (event, ctx) => {
+        if (!isCommit(event.toolName, event.input))
+            return;
+        const hint = repoHint(dirs, { self: me, cwd: ctx.cwd });
+        if (hint)
+            ctx.ui.notify(`[ww] 提交前看一眼：${hint}`, "warning");
+    });
+    pi.on("tool_result", (event, ctx) => {
+        if (!isCommit(event.toolName, event.input))
+            return;
+        const hint = repoHint(dirs, { self: me, cwd: ctx.cwd });
+        if (!hint)
+            return;
+        return { content: [...event.content, { type: "text", text: `[ww] 提交前提示：${hint}` }] };
+    });
     pi.registerCommand("ww", {
         description: "其他 hapi 会话与分组：/ww [peers | close | rename <名字> | group new <组> | group join <组> | group leave | group list]",
         handler: async (args, ctx) => {
@@ -207,6 +224,8 @@ export default function workWith(pi) {
         const mine = kind === "handoff" ? groupOf(dirs, address) : undefined;
         if (mine && !resolved.peer.group)
             joinGroup(dirs, mine.name, resolved.peer.address);
+        if (kind === "handoff")
+            recordSentHandoff(dirs, resolved.peer.address, { handoffId: msg.id, filesChanged: contract.contract.filesChanged, at: new Date().toISOString() });
         return {
             details: {},
             content: [{

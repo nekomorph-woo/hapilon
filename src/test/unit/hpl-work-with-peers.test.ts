@@ -11,7 +11,9 @@ import {
   leaveGroups,
   listGroups,
   listPeers,
+  recordSentHandoff,
   registerPeer,
+  repoHint,
   unregisterPeer,
   type PeerRecord,
   type WorkWithDirs,
@@ -71,6 +73,20 @@ describe("hpl-work-with 存在感", () => {
     assert.ok(lines[1].includes("docs") && !lines[1].includes("同仓库"));
     assert.equal(lines[2], "组 后端组：t1、t2");
     assert.deepEqual(formatPeersTable([], "/repo", []), ["没有其他 hapi 会话，也没有组。"]);
+  });
+});
+
+describe("提交前提示", () => {
+  it("列出同仓库的其他会话和状态，交给过它的附文件清单；没有同仓库会话就不提示", () => {
+    const dirs = makeDirs();
+    registerPeer(dirs, peer({ address: "t2", name: "后端" }));
+    registerPeer(dirs, peer({ address: "t3", name: "文档", cwd: "/docs" }));
+    recordSentHandoff(dirs, "t2", { handoffId: "h1", filesChanged: ["src/a.ts", "src/b.ts"], at: "x" });
+    const hint = repoHint(dirs, { self: "t1", cwd: "/repo", statusOf: (p) => (p.address === "t2" ? "working" : "idle"), aliveOf: alive });
+    assert.ok(hint);
+    assert.match(hint, /后端（t2，working），你交给它的文件：src\/a\.ts、src\/b\.ts（交接 h1）/);
+    assert.equal(hint.includes("文档"), false);
+    assert.equal(repoHint(dirs, { self: "t1", cwd: "/elsewhere", statusOf: idle, aliveOf: alive }), undefined);
   });
 });
 

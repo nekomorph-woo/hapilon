@@ -173,6 +173,34 @@ export function leaveGroups(dirs: WorkWithDirs, address: string): void {
   }
 }
 
+/** 我发给某个会话的最近一条交接：提交前提示文件清单用 */
+export interface SentHandoff {
+  handoffId: string;
+  filesChanged: string[];
+  at: string;
+}
+
+const sentPath = (dirs: WorkWithDirs, to: string): string => join(dirs.peers, "..", "sent", `${safeAddress(to)}.json`);
+
+export function recordSentHandoff(dirs: WorkWithDirs, to: string, info: SentHandoff): void {
+  writeJson(sentPath(dirs, to), info);
+}
+
+export function readSentHandoff(dirs: WorkWithDirs, to: string): SentHandoff | undefined {
+  return readJson<SentHandoff>(sentPath(dirs, to));
+}
+
+/** 提交前提示：同仓库的其他会话及状态；我交给过它的附上契约里的文件清单 */
+export function repoHint(dirs: WorkWithDirs, options: ListOptions): string | undefined {
+  const peers = listPeers(dirs, options).filter((p) => p.cwd === options.cwd);
+  if (peers.length === 0) return undefined;
+  return `同仓库的其他会话：${peers.map((p) => {
+    const sent = readSentHandoff(dirs, p.address);
+    const files = sent && sent.filesChanged.length > 0 ? `，你交给它的文件：${sent.filesChanged.join("、")}（交接 ${sent.handoffId}）` : "";
+    return `${p.name || p.address}（${p.address}，${p.status}）${files}`;
+  }).join("；")}`;
+}
+
 const clip = (text: string, width: number): string => (text.length > width ? `${text.slice(0, width - 1)}…` : text);
 
 /** /ww peers 的表格：地址 名字 模型 状态 组 标记 最近一条用户消息 */
