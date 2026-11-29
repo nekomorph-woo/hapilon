@@ -6,16 +6,15 @@ import { dirname, join } from "node:path";
 import { Effect } from "effect";
 import {
   clearMail,
+  inboxDir,
   drainMail,
   isMailMessage,
   mailPath,
   newMailId,
   postMail,
   type MailMessage,
-} from "../../extensions/hpl-orchestra/mail.js";
-import { teamsDir } from "../../extensions/hpl-orchestra/state.js";
+} from "../../extensions/hpl-work-with/inbox.js";
 
-const storeKey = "abc123def456";
 const paneId = "w1:p8";
 
 let home: string;
@@ -33,7 +32,7 @@ after(() => {
 });
 
 beforeEach(() => {
-  rmSync(teamsDir(), { recursive: true, force: true });
+  rmSync(inboxDir(), { recursive: true, force: true });
 });
 
 const msg = (overrides: Partial<MailMessage> = {}): MailMessage => ({
@@ -53,11 +52,11 @@ const recordingDeliver = (log: MailMessage[]) => (m: MailMessage) =>
   });
 
 const rawLines = (): string[] =>
-  readFileSync(mailPath(storeKey, paneId), "utf8").split("\n").filter((line) => line.trim().length > 0);
+  readFileSync(mailPath(paneId), "utf8").split("\n").filter((line) => line.trim().length > 0);
 
 describe("mailPath", () => {
-  it("storeKey 与 paneId 的冒号转下划线，目录与任务列表同层", () => {
-    assert.equal(mailPath("a:b", "c:d"), join(teamsDir(), "a_b.mail", "c_d.jsonl"));
+  it("地址里的冒号转下划线，落在 work-with/inbox", () => {
+    assert.equal(mailPath("c:d"), join(inboxDir(), "c_d.jsonl"));
   });
 });
 
@@ -76,29 +75,29 @@ describe("isMailMessage", () => {
 
 describe("postMail + drainMail", () => {
   it("post 后 drain 收到原文，全部成功后清空", () => {
-    Effect.runSync(postMail(storeKey, msg()));
-    Effect.runSync(postMail(storeKey, msg({ text: "第二条" })));
+    Effect.runSync(postMail(msg()));
+    Effect.runSync(postMail(msg({ text: "第二条" })));
     const received: MailMessage[] = [];
-    Effect.runSync(drainMail(storeKey, paneId, recordingDeliver(received)));
+    Effect.runSync(drainMail(paneId, recordingDeliver(received)));
     assert.equal(received.length, 2);
     assert.equal(received[0]!.text, "单元 1 完成");
     assert.equal(received[1]!.text, "第二条");
-    assert.equal(readFileSync(mailPath(storeKey, paneId), "utf8"), "");
+    assert.equal(readFileSync(mailPath(paneId), "utf8"), "");
   });
 
   it("信箱不存在时 drain 直接返回，不创建文件", () => {
     const received: MailMessage[] = [];
-    Effect.runSync(drainMail(storeKey, paneId, recordingDeliver(received)));
+    Effect.runSync(drainMail(paneId, recordingDeliver(received)));
     assert.equal(received.length, 0);
-    assert.equal(existsSync(mailPath(storeKey, paneId)), false);
+    assert.equal(existsSync(mailPath(paneId)), false);
   });
 
   it("deliver 首败：已投前缀截断，剩余保留待重试", () => {
-    Effect.runSync(postMail(storeKey, msg({ text: "第一" })));
-    Effect.runSync(postMail(storeKey, msg({ text: "第二" })));
-    Effect.runSync(postMail(storeKey, msg({ text: "第三" })));
+    Effect.runSync(postMail(msg({ text: "第一" })));
+    Effect.runSync(postMail(msg({ text: "第二" })));
+    Effect.runSync(postMail(msg({ text: "第三" })));
     const delivered: string[] = [];
-    Effect.runSync(drainMail(storeKey, paneId, (m) =>
+    Effect.runSync(drainMail(paneId, (m) =>
       Effect.sync(() => {
         if (m.text === "第二") return false;
         delivered.push(m.text);
@@ -110,23 +109,23 @@ describe("postMail + drainMail", () => {
       ["第二", "第三"],
     );
     const retried: string[] = [];
-    Effect.runSync(drainMail(storeKey, paneId, (m) =>
+    Effect.runSync(drainMail(paneId, (m) =>
       Effect.sync(() => {
         retried.push(m.text);
         return true;
       })));
     assert.deepEqual(retried, ["第二", "第三"]);
-    assert.equal(readFileSync(mailPath(storeKey, paneId), "utf8"), "");
+    assert.equal(readFileSync(mailPath(paneId), "utf8"), "");
   });
 });
 
 describe("坏行容错", () => {
   it("非 JSON 行跳过不投递", () => {
-    const path = mailPath(storeKey, paneId);
+    const path = mailPath(paneId);
     mkdirSync(dirname(path), { recursive: true });
     writeFileSync(path, "{broken json\n" + `${JSON.stringify(msg({ text: "好的" }))}\n`);
     const received: MailMessage[] = [];
-    Effect.runSync(drainMail(storeKey, paneId, recordingDeliver(received)));
+    Effect.runSync(drainMail(paneId, recordingDeliver(received)));
     assert.deepEqual(received.map((m) => m.text), ["好的"]);
     assert.equal(readFileSync(path, "utf8"), "");
   });
@@ -134,15 +133,15 @@ describe("坏行容错", () => {
 
 describe("clearMail", () => {
   it("清空已有信箱", () => {
-    Effect.runSync(postMail(storeKey, msg()));
-    Effect.runSync(clearMail(storeKey, paneId));
+    Effect.runSync(postMail(msg()));
+    Effect.runSync(clearMail(paneId));
     const received: MailMessage[] = [];
-    Effect.runSync(drainMail(storeKey, paneId, recordingDeliver(received)));
+    Effect.runSync(drainMail(paneId, recordingDeliver(received)));
     assert.equal(received.length, 0);
   });
 
   it("对不存在的信箱是空操作，不创建文件", () => {
-    Effect.runSync(clearMail(storeKey, paneId));
-    assert.equal(existsSync(mailPath(storeKey, paneId)), false);
+    Effect.runSync(clearMail(paneId));
+    assert.equal(existsSync(mailPath(paneId)), false);
   });
 });

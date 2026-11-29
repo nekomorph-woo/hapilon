@@ -1,5 +1,8 @@
+import { Effect } from "effect";
 import { hostAddress, resolveHost } from "../hpl-orchestra/host.js";
-import { createGroup, defaultDirs, formatPeersTable, joinGroup, leaveGroups, listGroups, listPeers, registerPeer, unregisterPeer, } from "./peers.js";
+import { newMailId, postMail, registerInboxHandler, startInboxPolling, stopInboxPolling } from "./inbox.js";
+import { deliverWhenIdle, parseContract, renderHandback, renderHandoff, resolveTarget } from "./handoff.js";
+import { createGroup, defaultDirs, formatPeersTable, groupOf, joinGroup, leaveGroups, listGroups, listPeers, registerPeer, unregisterPeer, } from "./peers.js";
 const WIDGET_KEY = "hapi-ww";
 /**
  * /ww：其他 hapi 会话的存在感与分组。只在 herdr 面板或 herdr-core 终端里启用——
@@ -11,6 +14,7 @@ export default function workWith(pi) {
     if (host.kind === "none" || address === undefined)
         return;
     const peerHost = host.kind;
+    const me = address;
     const dirs = defaultDirs();
     let lastUserMessage;
     let startedAt;
@@ -31,14 +35,35 @@ export default function workWith(pi) {
         registerPeer(dirs, record(ctx));
         ctx.ui.setWidget(WIDGET_KEY, formatPeersTable(listPeers(dirs, { self: address, cwd: ctx.cwd }), ctx.cwd, listGroups(dirs)));
     };
-    pi.on("session_start", (_event, ctx) => registerPeer(dirs, record(ctx)));
+    pi.on("session_start", (_event, ctx) => {
+        registerPeer(dirs, record(ctx));
+        registerInbox(pi, ctx, () => record(ctx));
+    });
     // 模型切换和最近一条消息都随回合开始落盘，状态不写文件
     pi.on("input", (event) => {
         // hc send 会把文本包成 <hc from="...">…</hc>，记录里只留正文
         lastUserMessage = event.text.replace(/^<hc from="[^"]*">/, "").replace(/<\/hc>$/, "");
     });
     pi.on("turn_start", (_event, ctx) => registerPeer(dirs, record(ctx)));
-    pi.on("session_shutdown", () => unregisterPeer(dirs, address));
+    pi.on("session_shutdown", () => {
+        stopInboxPolling();
+        unregisterPeer(dirs, address);
+    });
+    /** 信箱接收侧：交接和回传空闲时投成用户消息，送达后给发方回一条 ack */
+    function registerInbox(api, ctx, self) {
+        const isIdle = () => ctx.isIdle();
+        const send = (text) => api.sendUserMessage(text, { deliverAs: "followUp" });
+        const post = (msg) => Effect.runSync(Effect.either(postMail(msg)));
+        startInboxPolling(ctx);
+        registerInboxHandler(["handoff"], (msg) => deliverWhenIdle(isIdle, send, renderHandoff(msg), () => {
+            post({ id: newMailId(), from: me, to: msg.from, kind: "ack", text: "已送达", handoffId: msg.id, senderName: self().name });
+        }));
+        registerInboxHandler(["handback"], (msg) => deliverWhenIdle(isIdle, send, renderHandback(msg)));
+        registerInboxHandler(["ack"], (msg) => Effect.sync(() => {
+            ctx.ui.notify(`[ww] 交接 ${msg.handoffId} 已送达 ${msg.senderName ?? msg.from}（${msg.from}）`, "info");
+            return true;
+        }));
+    }
     pi.registerCommand("ww", {
         description: "其他 hapi 会话与分组：/ww [peers | close | rename <名字> | group new <组> | group join <组> | group leave | group list]",
         handler: async (args, ctx) => {
@@ -96,6 +121,84 @@ export default function workWith(pi) {
             }
         },
     });
+    const error = (text) => ({ details: {}, content: [{ type: "text", text: `错误：${text}` }] });
+    const sendContract = (ctx, kind, target, task, params) => {
+        const resolved = resolveTarget(listPeers(dirs, { self: address, cwd: ctx.cwd }), String(target ?? ""));
+        if (!resolved.ok)
+            return error(resolved.error);
+        const contract = parseContract(params);
+        if (!contract.ok)
+            return error(contract.error);
+        const text = typeof task === "string" ? task.trim() : "";
+        if (!text)
+            return error(kind === "handoff" ? "任务（task）不能为空" : "总结（summary）不能为空");
+        const base = {
+            id: newMailId(),
+            from: me,
+            to: resolved.peer.address,
+            kind,
+            text,
+            contract: contract.contract,
+            senderName: pi.getSessionName() ?? address,
+            ...(kind === "handoff" ? { senderSessionPath: ctx.sessionManager.getSessionFile() } : {}),
+        };
+        const msg = kind === "handback"
+            ? { ...base, handoffId: typeof params.handoffId === "string" ? params.handoffId : undefined, ...(typeof params.commit === "string" && params.commit.trim() ? { reportPath: params.commit.trim() } : {}) }
+            : { ...base };
+        const posted = Effect.runSync(Effect.either(postMail(msg)));
+        if (posted._tag === "Left")
+            return error(posted.left.message);
+        // 发方在组里而收方没组时，收方自动入组：交接过的会话就是一组
+        const mine = kind === "handoff" ? groupOf(dirs, address) : undefined;
+        if (mine && !resolved.peer.group)
+            joinGroup(dirs, mine.name, resolved.peer.address);
+        return {
+            details: {},
+            content: [{
+                    type: "text",
+                    text: kind === "handoff"
+                        ? `已交给 ${resolved.peer.name}（${resolved.peer.address}）${mine && !resolved.peer.group ? `，并加入组 ${mine.name}` : ""}。送达后会提示，做完会回传。`
+                        : `已回传给 ${resolved.peer.name}（${resolved.peer.address}）。`,
+                }],
+        };
+    };
+    pi.registerTool({
+        name: "ww_handoff",
+        label: "把一件事交给另一个会话",
+        description: "把一件事连同三条契约交给另一个 hapi 会话去做，对方做完会 ww_handback 回传。先用 ww_peers 拿地址或名字。"
+            + "三条契约缺一不发：filesChanged 预计改哪些文件（可为空数组）、howToVerify 怎么验证、unfinished 不包含什么（可为空串）。",
+        parameters: {
+            type: "object",
+            properties: {
+                target: { type: "string", description: "对方地址（如 t78）或名字" },
+                task: { type: "string", description: "要做的事，说清楚" },
+                filesChanged: { type: "array", items: { type: "string" }, description: "预计改哪些文件" },
+                howToVerify: { type: "string", description: "怎么验证" },
+                unfinished: { type: "string", description: "不包含什么" },
+            },
+            required: ["target", "task", "filesChanged", "howToVerify", "unfinished"],
+        },
+        execute: async (_id, params, _signal, _onUpdate, ctx) => sendContract(ctx, "handoff", params.target, params.task, params),
+    });
+    pi.registerTool({
+        name: "ww_handback",
+        label: "把结果回传给交办的会话",
+        description: "交接做完后把结果回传给交办的会话（handoff 消息里 from 那个地址）。契约同样三项缺一不发。",
+        parameters: {
+            type: "object",
+            properties: {
+                to: { type: "string", description: "交办方地址或名字" },
+                handoffId: { type: "string", description: "handoff 消息里的 id" },
+                summary: { type: "string", description: "做了什么" },
+                filesChanged: { type: "array", items: { type: "string" }, description: "实际改了哪些文件" },
+                howToVerify: { type: "string", description: "怎么验证的，结果如何" },
+                unfinished: { type: "string", description: "没做完什么" },
+                commit: { type: "string", description: "可选：提交哈希" },
+            },
+            required: ["to", "summary", "filesChanged", "howToVerify", "unfinished"],
+        },
+        execute: async (_id, params, _signal, _onUpdate, ctx) => sendContract(ctx, "handback", params.to, params.summary, params),
+    });
     pi.registerTool({
         name: "ww_peers",
         label: "查看其他 hapi 会话",
@@ -106,7 +209,7 @@ export default function workWith(pi) {
             const peers = listPeers(dirs, { self: address, cwd: ctx.cwd });
             return {
                 details: {},
-                content: [{ type: "text", text: JSON.stringify({ self: address, peers, groups: listGroups(dirs) }, undefined, 2) }],
+                content: [{ type: "text", text: JSON.stringify({ self: me, peers, groups: listGroups(dirs) }, undefined, 2) }],
             };
         },
     });

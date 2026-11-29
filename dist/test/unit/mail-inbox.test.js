@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Effect } from "effect";
 import { deliverMail, ownMailbox, senderLabel } from "../../extensions/hpl-orchestra/mail-inbox.js";
-import { drainMail, mailPath, postMail } from "../../extensions/hpl-orchestra/mail.js";
+import { drainMail, inboxDir, mailPath, postMail } from "../../extensions/hpl-work-with/inbox.js";
 import { resolveSessionStatePath, teamsDir, writeTeamStateEffect } from "../../extensions/hpl-orchestra/state.js";
 const ownerPane = "w9:p1";
 const workerPane = "w9:p2";
@@ -46,6 +46,7 @@ after(() => {
 const originalHome = (saved) => saved;
 beforeEach(() => {
     rmSync(teamsDir(), { recursive: true, force: true });
+    rmSync(inboxDir(), { recursive: true, force: true });
     process.env.HERDR_PANE_ID = ownerPane;
 });
 const stateFor = () => ({
@@ -75,13 +76,13 @@ describe("ownMailboxForTest", () => {
         process.env.HERDR_PANE_ID = workerPane;
         const own = ownMailbox();
         assert.equal(own?.paneId, workerPane);
-        assert.equal(own?.storeKey, workerPane);
+        assert.equal(own?.paneId, workerPane);
     });
-    it("owner pane 用自己的 pane id 当 storeKey", () => {
+    it("owner pane 的信箱地址是自己的 pane id", () => {
         Effect.runSync(writeTeamStateEffect(stateFor(), resolveSessionStatePath()));
         process.env.HERDR_PANE_ID = ownerPane;
         const own = ownMailbox();
-        assert.equal(own?.storeKey, ownerPane);
+        assert.equal(own?.paneId, ownerPane);
     });
     it("不在任何团队返回 undefined", () => {
         process.env.HERDR_PANE_ID = "w9:nowhere";
@@ -104,10 +105,10 @@ describe("deliverMail + drainMail", () => {
             text,
             ...(reportPath ? { reportPath } : {}),
         };
-        Effect.runSync(postMail(ownerPane, msg));
+        Effect.runSync(postMail(msg));
     };
     const drain = (sent, idle, opts) => {
-        const result = Effect.runSync(Effect.either(drainMail(ownerPane, ownerPane, deliverMail(fakePi(sent, opts), stateFor(), () => idle))));
+        const result = Effect.runSync(Effect.either(drainMail(ownerPane, deliverMail(fakePi(sent, opts), stateFor(), () => idle))));
         assert.equal(result._tag, "Right");
     };
     it("忙时不投递：信留在文件里，空闲后下一轮补投并清空", () => {
@@ -115,10 +116,10 @@ describe("deliverMail + drainMail", () => {
         post("回归测试通过", "/abs/worker-report.md");
         drain(sent, false);
         assert.deepEqual(sent, []);
-        assert.equal(readFileSync(mailPath(ownerPane, ownerPane), "utf8").trim().split("\n").length, 1);
+        assert.equal(readFileSync(mailPath(ownerPane), "utf8").trim().split("\n").length, 1);
         drain(sent, true);
         assert.deepEqual(sent, ["[阿澈 w9:p2] 回归测试通过（报告：/abs/worker-report.md）"]);
-        assert.equal(readFileSync(mailPath(ownerPane, ownerPane), "utf8"), "");
+        assert.equal(readFileSync(mailPath(ownerPane), "utf8"), "");
     });
     it("投递带 deliverAs: followUp：忙时进队而不反弹，信号不丢", () => {
         const sent = [];
@@ -134,6 +135,6 @@ describe("deliverMail + drainMail", () => {
         post("第二封");
         drain(sent, true);
         assert.deepEqual(sent, ["[阿澈 w9:p2] 第一封", "[阿澈 w9:p2] 第二封"]);
-        assert.equal(readFileSync(mailPath(ownerPane, ownerPane), "utf8"), "");
+        assert.equal(readFileSync(mailPath(ownerPane), "utf8"), "");
     });
 });

@@ -11,7 +11,7 @@ import { defaultSpawn, type SpawnFn } from "./herdr.js";
 import { paneAgentAlive } from "./transport.js";
 import { hostAddress, isCoreHost } from "./host.js";
 import { coreWaitSettle, normalizeCoreStatus } from "./core.js";
-import { newMailId, postMail, type MailMessage } from "./mail.js";
+import { newMailId, postMail, type MailMessage } from "../hpl-work-with/inbox.js";
 import { DEFAULT_TIMEOUT_SEC, WAIT_EXIT, defaultWaitDeps, waitForPaneSettle, type WaitDeps, type WaitOutcome } from "./wait-pane.js";
 import { instanceStoreKey } from "./state.js";
 import { allInstances, findTeamStateForPane, isTeamOwner, listTeamStates, readTeamState, teamTasksPathFor, type RoleInstance } from "./state.js";
@@ -221,7 +221,7 @@ export function runWakeOwnerCommand(args: string[], spawn: SpawnFn = defaultSpaw
     text: message,
     ...(reportPath !== undefined ? { reportPath } : {}),
   };
-  const result = Effect.runSync(Effect.either(postMail(ownerPane, mail)));
+  const result = Effect.runSync(Effect.either(postMail(mail)));
   if (result._tag === "Left") {
     console.error(`[wake-owner] 写 owner ${ownerPane} 信箱失败：${result.left.message}`);
     return WAKE_OWNER_EXIT.herdr;
@@ -230,15 +230,13 @@ export function runWakeOwnerCommand(args: string[], spawn: SpawnFn = defaultSpaw
   return WAKE_OWNER_EXIT.sent;
 }
 
-/** 目标信箱定位（发送侧）：与 mail-inbox.ownMailbox 同一规则——owner 用 paneId 本名，role 用落盘 key；非团队成员 undefined。 */
-export function resolveMailboxKey(targetPaneId: string): string | undefined {
+/** 目标是否团队成员（发送侧校验）：owner 或花名册里的 role 实例。 */
+export function isTeamMemberPane(targetPaneId: string): boolean {
   const state = findTeamStateForPane(targetPaneId);
   if (state && "roles" in state) {
-    const instance = allInstances(state).find((candidate) => candidate.paneId === targetPaneId);
-    return instance ? instanceStoreKey(instance) : undefined;
+    return allInstances(state).some((candidate) => candidate.paneId === targetPaneId);
   }
-  const ownerTeam = listTeamStates().find((entry) => entry.state.owner.paneId === targetPaneId);
-  return ownerTeam ? targetPaneId : undefined;
+  return listTeamStates().some((entry) => entry.state.owner.paneId === targetPaneId);
 }
 
 /**
@@ -254,18 +252,17 @@ export function runSendMailCommand(args: string[], deps: WaitDeps = defaultWaitD
     console.error('用法：hapi send-mail <pane-id> --text "<一行>" [--wait] [--timeout <秒>]');
     return SEND_MAIL_EXIT.usage;
   }
-  const storeKey = resolveMailboxKey(paneId);
-  if (!storeKey) {
+  if (!isTeamMemberPane(paneId)) {
     console.error(`[send-mail] ${paneId} 不属于任何团队，未投递。`);
     return SEND_MAIL_EXIT.noTeam;
   }
   const mail: MailMessage = { id: newMailId(), from: hostAddress() ?? paneId, to: paneId, kind: "dispatch", text };
-  const result = Effect.runSync(Effect.either(postMail(storeKey, mail)));
+  const result = Effect.runSync(Effect.either(postMail(mail)));
   if (result._tag === "Left") {
-    console.error(`[send-mail] 写 ${storeKey} 信箱失败：${result.left.message}`);
+    console.error(`[send-mail] 写 ${paneId} 信箱失败：${result.left.message}`);
     return SEND_MAIL_EXIT.noTeam;
   }
-  console.log(`[send-mail] 已入队 ${storeKey}：${text}`);
+  console.log(`[send-mail] 已入队 ${paneId}：${text}`);
   if (!args.includes("--wait")) return SEND_MAIL_EXIT.sent;
   const timeoutSec = Number(flagValue(args, "--timeout")) || DEFAULT_TIMEOUT_SEC;
   if (isCoreHost()) {

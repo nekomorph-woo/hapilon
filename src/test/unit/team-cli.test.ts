@@ -9,7 +9,7 @@ import {
   SEND_MAIL_EXIT,
   TEAM_STATUS_EXIT,
   WAKE_OWNER_EXIT,
-  resolveMailboxKey,
+  isTeamMemberPane,
   runSendMailCommand,
   runTeamStatusCommand,
   runWakeOwnerCommand,
@@ -23,7 +23,7 @@ import {
   type TeamState,
 } from "../../extensions/hpl-orchestra/state.js";
 import type { SpawnFn } from "../../extensions/hpl-orchestra/herdr.js";
-import { mailPath, type MailMessage } from "../../extensions/hpl-orchestra/mail.js";
+import { inboxDir, mailPath, type MailMessage } from "../../extensions/hpl-work-with/inbox.js";
 
 const ownerPane = "w1:p7";
 const workerPane = "w1:p8";
@@ -60,6 +60,7 @@ after(() => {
 
 beforeEach(() => {
   rmSync(teamsDir(), { recursive: true, force: true });
+  rmSync(inboxDir(), { recursive: true, force: true });
   process.env.HERDR_PANE_ID = ownerPane;
   delete process.env.HAPI_ORCH_ROLE;
 });
@@ -242,8 +243,8 @@ describe("hapi send-mail", { concurrency: false }, () => {
     const { code, logs } = capture(() => runSendMailCommand([workerPane, "--text", "修 /tmp/a.ts 的超时，报告写 /tmp/r.md"]));
     assert.equal(code, SEND_MAIL_EXIT.sent);
     assert.match(logs.join("\n"), /已入队/);
-    const storeKey = resolveMailboxKey(workerPane)!;
-    const lines = readFileSync(mailPath(storeKey, workerPane), "utf8").trim().split("\n");
+    assert.equal(isTeamMemberPane(workerPane), true);
+    const lines = readFileSync(mailPath(workerPane), "utf8").trim().split("\n");
     const mail = JSON.parse(lines[lines.length - 1]!) as MailMessage;
     assert.equal(mail.kind, "dispatch");
     assert.equal(mail.from, ownerPane);
@@ -340,7 +341,7 @@ describe("hapi wake-owner", { concurrency: false }, () => {
     const { code, logs } = capture(() => runWakeOwnerCommand(["--message", "报告写好了"], spawn));
     assert.equal(code, WAKE_OWNER_EXIT.sent);
     assert.match(logs.join("\n"), /已入队 w1:p7/);
-    const lines = readFileSync(mailPath(ownerPane, ownerPane), "utf8").trim().split("\n");
+    const lines = readFileSync(mailPath(ownerPane), "utf8").trim().split("\n");
     assert.equal(lines.length, 1);
     const mail = JSON.parse(lines[0]!) as MailMessage;
     assert.equal(mail.from, workerPane);
@@ -362,7 +363,7 @@ describe("hapi wake-owner", { concurrency: false }, () => {
       () => runWakeOwnerCommand(["--message", "实现完成", "--report", report], makeSpawn().spawn),
     );
     assert.equal(code, WAKE_OWNER_EXIT.sent);
-    const mail = JSON.parse(readFileSync(mailPath(ownerPane, ownerPane), "utf8").trim()) as MailMessage;
+    const mail = JSON.parse(readFileSync(mailPath(ownerPane), "utf8").trim()) as MailMessage;
     assert.equal(mail.text, "实现完成");
     assert.equal(mail.reportPath, report);
   });
@@ -376,7 +377,7 @@ describe("hapi wake-owner", { concurrency: false }, () => {
     assert.equal(code, WAKE_OWNER_EXIT.usage);
     assert.match(errors.join("\n"), /不接受的参数/);
     assert.match(errors.join("\n"), /用法/);
-    assert.equal(existsSync(mailPath(ownerPane, ownerPane)), false);
+    assert.equal(existsSync(mailPath(ownerPane)), false);
   });
 
   it("缺 --message：退出 1 且不投递", () => {
@@ -385,7 +386,7 @@ describe("hapi wake-owner", { concurrency: false }, () => {
     const { code, errors } = capture(() => runWakeOwnerCommand([], makeSpawn().spawn));
     assert.equal(code, WAKE_OWNER_EXIT.usage);
     assert.match(errors.join("\n"), /缺少 --message/);
-    assert.equal(existsSync(mailPath(ownerPane, ownerPane)), false);
+    assert.equal(existsSync(mailPath(ownerPane)), false);
   });
 
   it("--report 指向目录：退出 1 且不投递", () => {
@@ -398,7 +399,7 @@ describe("hapi wake-owner", { concurrency: false }, () => {
     );
     assert.equal(code, WAKE_OWNER_EXIT.usage);
     assert.match(errors.join("\n"), /不是文件/);
-    assert.equal(existsSync(mailPath(ownerPane, ownerPane)), false);
+    assert.equal(existsSync(mailPath(ownerPane)), false);
   });
 
   it("--report= 空取值：退出 1 且不投递", () => {
@@ -409,7 +410,7 @@ describe("hapi wake-owner", { concurrency: false }, () => {
     );
     assert.equal(code, WAKE_OWNER_EXIT.usage);
     assert.match(errors.join("\n"), /参数 --report 缺少取值/);
-    assert.equal(existsSync(mailPath(ownerPane, ownerPane)), false);
+    assert.equal(existsSync(mailPath(ownerPane)), false);
   });
 
   it("--report 指向不存在的文件：退出 1 且不投递", () => {
@@ -420,7 +421,7 @@ describe("hapi wake-owner", { concurrency: false }, () => {
     );
     assert.equal(code, WAKE_OWNER_EXIT.usage);
     assert.match(errors.join("\n"), /不存在/);
-    assert.equal(existsSync(mailPath(ownerPane, ownerPane)), false);
+    assert.equal(existsSync(mailPath(ownerPane)), false);
   });
 
   it("没有宿主地址 / 不属于任何团队 → 退出 2", () => {

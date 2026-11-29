@@ -1,32 +1,27 @@
 /**
- * mail-inbox.ts — 信箱接收侧：pane 进程内 2s 定时 drain 自己的信箱，
- * 经 pi.sendUserMessage 投递。只在会话空闲时投：忙时信件留在文件里等下一个 tick。
- * 全程不碰输入框，与人打键不冲突。
+ * mail-inbox.ts — team mode 的信箱接收侧：把 done / decision / dispatch 三种信
+ * 注册进共享信箱（hpl-work-with/inbox.ts），经 pi.sendUserMessage 投递。只在会话空闲时投：
+ * 忙时信件留在文件里等下一个 tick。全程不碰输入框，与人打键不冲突。
  */
 import { existsSync } from "node:fs";
 import { Effect } from "effect";
-import { notify } from "../notify.js";
 import { hostAddress } from "./host.js";
-import { allInstances, findTeamStateForPane, instanceStoreKey, isTeamOwner, readTeamState, teamsDir } from "./state.js";
-import { clearMail, drainMail, MailError } from "./mail.js";
-const DRAIN_INTERVAL_MS = 2000;
-let drainTimer;
-let drainInFlight = false;
-/** 最近一次会话启动的 ctx：忙闲判断只能问它（ExtensionAPI 没有 idle 查询）。 */
-let inboxCtx;
-/** 自己的信箱定位：owner 读自己宿主的状态文件，role 实例用落盘 key。非团队成员返回 undefined。 */
+import { registerInboxHandler, unregisterInboxHandler, MailError } from "../hpl-work-with/inbox.js";
+import { allInstances, findTeamStateForPane, isTeamOwner, readTeamState, teamsDir } from "./state.js";
+const TEAM_KINDS = ["done", "decision", "dispatch"];
+/** 自己的信箱定位：owner 读自己宿主的状态文件，role 实例在花名册里找自己。非团队成员返回 undefined。 */
 export function ownMailbox() {
     const paneId = hostAddress();
     if (!paneId || !existsSync(teamsDir()))
         return undefined;
     const own = readTeamState();
     if (own.enabled && isTeamOwner(own))
-        return { storeKey: paneId, paneId, state: own };
+        return { paneId, state: own };
     const state = findTeamStateForPane(paneId);
     if (!state || !("roles" in state))
         return undefined;
     const instance = allInstances(state).find((candidate) => candidate.paneId === paneId);
-    return instance ? { storeKey: instanceStoreKey(instance), paneId, state } : undefined;
+    return instance ? { paneId, state } : undefined;
 }
 /** 发送方显示名：花名册昵称优先，owner 用自己的昵称，未知发送方退回 pane id。 */
 export function senderLabel(state, fromPaneId) {
@@ -57,45 +52,19 @@ export const deliverMail = (pi, state, isIdle) => (msg) => {
         catch: (error) => new MailError({ message: `投递信件 ${msg.id} 失败：${String(error)}` }),
     });
 };
-function drainOnce(pi) {
-    if (drainInFlight)
-        return;
-    const own = ownMailbox();
-    if (!own)
-        return;
-    const ctx = inboxCtx;
-    // 拿不到 ctx 就不投：宁可让信留在文件里，也不拿「已送」赌一次必然失败的发送
-    if (!ctx)
-        return;
-    drainInFlight = true;
-    const result = Effect.runSync(Effect.either(drainMail(own.storeKey, own.paneId, deliverMail(pi, own.state, () => ctx.isIdle()))));
-    drainInFlight = false;
-    if (result._tag === "Left") {
-        notify(`[hpl-orchestra] 信箱 drain 失败：${result.left.message}`, "warning");
-    }
-}
-/** 滞留即丢弃：每次会话启动清空自己的信箱（含 /new 与 clear 重建的会话），不做补投。 */
-function discardStaleMail() {
-    const own = ownMailbox();
-    if (!own)
-        return;
-    const result = Effect.runSync(Effect.either(clearMail(own.storeKey, own.paneId)));
-    if (result._tag === "Left") {
-        notify(`[hpl-orchestra] 清空信箱失败：${result.left.message}`, "warning");
-    }
-}
-/** 会话启动即起轮询；非团队 pane 每个 tick 只做一次目录存在性检查。 */
+/**
+ * 会话启动即注册；非团队成员的信件原样留在文件里（owner 可能正在建队，几秒后就位）。
+ * 轮询与清空由共享信箱负责。
+ */
 export function startMailInbox(pi, ctx) {
-    inboxCtx = ctx;
-    discardStaleMail();
-    if (drainTimer)
-        return;
-    drainTimer = setInterval(() => drainOnce(pi), DRAIN_INTERVAL_MS);
-    drainTimer.unref?.();
+    const isIdle = () => ctx.isIdle();
+    registerInboxHandler(TEAM_KINDS, (msg) => {
+        const own = ownMailbox();
+        if (!own)
+            return Effect.succeed(false);
+        return deliverMail(pi, own.state, isIdle)(msg);
+    });
 }
 export function stopMailInbox() {
-    if (drainTimer)
-        clearInterval(drainTimer);
-    drainTimer = undefined;
-    inboxCtx = undefined;
+    unregisterInboxHandler(TEAM_KINDS);
 }
