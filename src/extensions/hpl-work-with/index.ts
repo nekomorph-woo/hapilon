@@ -1,6 +1,6 @@
 import type { ExtensionAPI, ExtensionContext, InputEventResult } from "@earendil-works/pi-coding-agent";
 import { Effect } from "effect";
-import { hostAddress, resolveHost } from "../hpl-orchestra/host.js";
+import { hostAddress, resolveHost } from "../../shared/host.js";
 import { newMailId, postMail, registerInboxHandler, startInboxPolling, stopInboxPolling, type MailMessage } from "./inbox.js";
 import { deliverWhenIdle, parseContract, renderHandback, renderHandoff, resolveTarget } from "./handoff.js";
 import { launchPeer, parseAt, requestedModelSpec, takePendingName, waitForPeer } from "./address.js";

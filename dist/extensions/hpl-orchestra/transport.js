@@ -9,7 +9,7 @@ import { Effect } from "effect";
 import { notify } from "../notify.js";
 import { agentStateWithSeq as herdrAgentStateWithSeq, defaultSpawn, paneAgentAlive as herdrPaneAgentAlive, paneForegroundBusy as herdrPaneForegroundBusy, paneGet as herdrPaneGet, panePresence as herdrPanePresence, paneRead as herdrPaneRead, paneRename as herdrPaneRename, paneRun as herdrPaneRun, paneSplit as herdrPaneSplit, paneWidths as herdrPaneWidths, agentSubmitPrompt as herdrAgentSubmitPrompt, } from "./herdr.js";
 import { coreClearKeys, coreKill, coreLabel, coreRead, coreRunBg, coreSend, coreStateIrreversible, coreTerminalGet, coreStatus, isOurAgentApp, } from "./core.js";
-import { hostAddress, isCoreHost, isTeamCapableHost, resolveHost } from "./host.js";
+import { hostAddress, isCoreHost, isTeamCapableHost, resolveHost } from "../../shared/host.js";
 export { defaultSpawn };
 /** none/歧义宿主的统一拒绝：警告说明原因，动作不执行（静默拒绝会把失败记成成功）。 */
 function refuseHost(op) {

@@ -1,7 +1,7 @@
 import { notify } from "../notify.js";
 import { Effect } from "effect";
 import { assistantMessageText, completePendingRole, getPendingRoleWizard, handlePendingUserMessage, handleTeamCommand, TEAM_ACTIONS, updateTeamStatus, } from "./menu.js";
-import { isTeamCapableHost } from "./host.js";
+import { isTeamCapableHost } from "../../shared/host.js";
 import { discardPendingThinkingSwitch, recordModelSwitch, recordOwnCompletedTasks, recordThinkingSwitch, writeBackPaneModel } from "./adaptive-facts.js";
 import { buildTeamSectionsEffect } from "./state.js";
 import { setTeamSections } from "./bridge.js";

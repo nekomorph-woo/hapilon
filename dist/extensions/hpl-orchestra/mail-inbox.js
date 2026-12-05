@@ -5,7 +5,7 @@
  */
 import { existsSync } from "node:fs";
 import { Effect } from "effect";
-import { hostAddress } from "./host.js";
+import { hostAddress } from "../../shared/host.js";
 import { registerInboxHandler, unregisterInboxHandler, MailError } from "../hpl-work-with/inbox.js";
 import { allInstances, findTeamStateForPane, isTeamOwner, readTeamState, teamsDir } from "./state.js";
 const TEAM_KINDS = ["done", "decision", "dispatch"];

@@ -7,7 +7,7 @@ import { hapilonHome } from "../../config/hapilon-home.js";
 import { getAllRoleDefs } from "./role-registry.js";
 import { fillOrchestratorSection } from "./roles.js";
 import { panePresence } from "./transport.js";
-import { hostAddress, isTeamCapableHost, resolveHost } from "./host.js";
+import { hostAddress, isTeamCapableHost, resolveHost } from "../../shared/host.js";
 /**
  * Role 实例的落盘 key：任务列表、prompt 文件都按它派生路径。
  * core 宿主里终端地址在启动时才分配（且死终端重灌会换地址），因此创建实例时

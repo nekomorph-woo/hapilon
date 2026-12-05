@@ -3,7 +3,7 @@ import { runMenuLoop } from "../../shared/menu-loop.js";
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { buildPaneRunArgv, buildPaneRunCommand, paneSplitEnvArgs, resolveDiscussantModel, resolveRoleModel, resolveTierModelByTier, } from "./herdr.js";
 import { agentGet, agentSubmitPrompt, defaultSpawn, paneAgentAlive, paneClear, paneGet, paneRead, paneRename, paneRun, runPaneClose, paneSplit, paneWidths, } from "./transport.js";
-import { hostAddress, isCoreHost, resolveHost } from "./host.js";
+import { hostAddress, isCoreHost, resolveHost } from "../../shared/host.js";
 import { deleteCustomRoleDef, getAllRoleDefs, getRoleDef, saveCustomRoleDef, } from "./role-registry.js";
 import { buildTransientRolePrompt, buildWizardPrompt } from "./role-wizard.js";
 import { currentRole, deleteTeamStateEffect, findRoleEntry, findTeamStateForPane, isTeamOwner, listTeamStates, readTeamStateEffect, resolveSessionStatePath, rolePromptPathFor, setPaneClearPendingEffect, teamStateError, teamTasksPathFor, teamsDir, writeTeamStateEffect, allInstances, instanceStoreKey, newRoleId, } from "./state.js";

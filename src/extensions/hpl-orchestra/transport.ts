@@ -39,7 +39,7 @@ import {
   coreStatus,
   isOurAgentApp,
 } from "./core.js";
-import { hostAddress, isCoreHost, isTeamCapableHost, resolveHost } from "./host.js";
+import { hostAddress, isCoreHost, isTeamCapableHost, resolveHost } from "../../shared/host.js";
 
 export { defaultSpawn };
 export type { AgentSnapshot, AgentStatus, HerdrPane, PanePresence, PromptOutcome, SpawnFn };

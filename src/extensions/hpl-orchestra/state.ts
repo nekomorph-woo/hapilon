@@ -7,7 +7,7 @@ import { hapilonHome } from "../../config/hapilon-home.js";
 import { getAllRoleDefs, type TeamRoleDef } from "./role-registry.js";
 import { fillOrchestratorSection } from "./roles.js";
 import { panePresence, type PanePresence } from "./transport.js";
-import { hostAddress, isTeamCapableHost, resolveHost } from "./host.js";
+import { hostAddress, isTeamCapableHost, resolveHost } from "../../shared/host.js";
 
 /**
  * Role 实例的落盘 key：任务列表、prompt 文件都按它派生路径。

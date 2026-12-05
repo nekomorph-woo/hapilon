@@ -9,7 +9,7 @@ import { isAbsolute, join } from "node:path";
 import { Effect } from "effect";
 import { defaultSpawn, type SpawnFn } from "./herdr.js";
 import { paneAgentAlive } from "./transport.js";
-import { hostAddress, isCoreHost } from "./host.js";
+import { hostAddress, isCoreHost } from "../../shared/host.js";
 import { coreWaitSettle, normalizeCoreStatus } from "./core.js";
 import { newMailId, postMail, type MailMessage } from "../hpl-work-with/inbox.js";
 import { DEFAULT_TIMEOUT_SEC, WAIT_EXIT, defaultWaitDeps, waitForPaneSettle, type WaitDeps, type WaitOutcome } from "./wait-pane.js";

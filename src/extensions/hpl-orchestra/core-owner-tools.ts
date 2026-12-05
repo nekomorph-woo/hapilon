@@ -9,7 +9,7 @@ import { Type } from "@sinclair/typebox";
 import { defineTool } from "@earendil-works/pi-coding-agent";
 import type { ExtensionAPI, ExtensionToolContext } from "@earendil-works/pi-coding-agent";
 import { notify } from "../notify.js";
-import { isCoreHost } from "./host.js";
+import { isCoreHost } from "../../shared/host.js";
 import { defaultSpawn, type SpawnFn } from "./herdr.js";
 import { clearRoleBySelector, openRoleByKey, type ClearOutcome } from "./menu.js";
 import { getAllRoleDefs } from "./role-registry.js";

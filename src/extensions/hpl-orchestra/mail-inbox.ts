@@ -6,7 +6,7 @@
 import { existsSync } from "node:fs";
 import { Effect } from "effect";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
-import { hostAddress } from "./host.js";
+import { hostAddress } from "../../shared/host.js";
 import { registerInboxHandler, unregisterInboxHandler, MailError, type MailMessage } from "../hpl-work-with/inbox.js";
 import { allInstances, findTeamStateForPane, isTeamOwner, readTeamState, teamsDir, type TeamState } from "./state.js";
 

@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Effect } from "effect";
-import { resolveHost } from "../../extensions/hpl-orchestra/host.js";
+import { resolveHost } from "../../shared/host.js";
 import { coreRunBg, isCoreNotFound, normalizeCoreStatus, parseCoreLaunch, parseCoreServerId, parseCoreTerminal, sendOutcome, isOurAgentApp, } from "../../extensions/hpl-orchestra/core.js";
 import { fillOrchestratorSection } from "../../extensions/hpl-orchestra/roles.js";
 import { instanceStoreKey, newRoleId, resolveSessionStatePath, teamStateError, } from "../../extensions/hpl-orchestra/state.js";

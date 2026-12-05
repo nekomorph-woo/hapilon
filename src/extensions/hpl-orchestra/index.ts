@@ -10,7 +10,7 @@ import {
   TEAM_ACTIONS,
   updateTeamStatus,
 } from "./menu.js";
-import { isTeamCapableHost, resolveHost } from "./host.js";
+import { isTeamCapableHost, resolveHost } from "../../shared/host.js";
 import { discardPendingThinkingSwitch, recordModelSwitch, recordOwnCompletedTasks, recordThinkingSwitch, writeBackPaneModel } from "./adaptive-facts.js";
 import { buildTeamSectionsEffect } from "./state.js";
 import { setTeamSections } from "./bridge.js";

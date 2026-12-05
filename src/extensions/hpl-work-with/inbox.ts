@@ -11,7 +11,7 @@ import { Data, Effect } from "effect";
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { notify } from "../notify.js";
 import { hapilonHome } from "../../config/hapilon-home.js";
-import { hostAddress } from "../hpl-orchestra/host.js";
+import { hostAddress } from "../../shared/host.js";
 
 export class MailError extends Data.TaggedError("MailError")<{
   message: string;

@@ -10,7 +10,7 @@ import { randomBytes } from "node:crypto";
 import { Data, Effect } from "effect";
 import { notify } from "../notify.js";
 import { hapilonHome } from "../../config/hapilon-home.js";
-import { hostAddress } from "../hpl-orchestra/host.js";
+import { hostAddress } from "../../shared/host.js";
 export class MailError extends Data.TaggedError("MailError") {
 }
 const MAIL_KINDS = ["done", "decision", "dispatch", "handoff", "handback", "ack"];

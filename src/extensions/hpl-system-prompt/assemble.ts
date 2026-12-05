@@ -43,7 +43,7 @@ import { hapilonHome } from "../../config/hapilon-home.js";
 import { getAddedDirs } from "../hpl-add-dir/bridge.js";
 import { buildContextInjection } from "../hpl-add-dir/context.js";
 import { buildTeamRoleSection, MISSING_ROLE_SECTION } from "../hpl-orchestra/roles.js";
-import { resolveHost } from "../hpl-orchestra/host.js";
+import { resolveHost } from "../../shared/host.js";
 
 // ── Types ──────────────────────────────────────────────────────────────
 

@@ -26,7 +26,7 @@ import {
   paneWidths,
   type PromptOutcome,
 } from "./transport.js";
-import { hostAddress, isCoreHost, isTeamCapableHost, resolveHost } from "./host.js";
+import { hostAddress, isCoreHost, isTeamCapableHost, resolveHost } from "../../shared/host.js";
 import {
   deleteCustomRoleDef,
   getAllRoleDefs,
