@@ -13,7 +13,8 @@ import { ensureExtensionConfigsEffect } from "../../extensions/ensure-configs.js
 import { removeSafetyExtensionsEffect } from "../../safety/safety-settings.js";
 import { bwrapInstalledEffect } from "../../safety/sandbox.js";
 import { readProjectConfigEffect, writeProjectLocalConfigEffect } from "../../config/project-config.js";
-import { prepareStartupEffect, discoverHerdrPiExtension } from "../../cli/startup.js";
+import { prepareStartupEffect, discoverHerdrPiExtension, discoverHostManagedExtensions } from "../../cli/startup.js";
+import { launchedByExternalHost } from "../../shared/profile.js";
 import { collectUpwardEffect, discoverSkillPathsEffect, listFilesEffect, readHapilonMdEffect, readRulesEffect, } from "../../shared/files.js";
 import { ECON_DEFAULTS, writeEconSettingsEffect } from "../../extensions/hpl-econ/settings.js";
 import { storeFullOutputEffect } from "../../extensions/hpl-econ/compress.js";
@@ -174,6 +175,25 @@ describe("Effect 核心 API", () => {
         assert.equal(discoverHerdrPiExtension(fakeAgentDir), herdrExt);
         assert.equal(discoverHerdrPiExtension(join(tmpBase, "no-such-agent")), undefined);
     });
+    it("discoverHostManagedExtensions — 只认宿主目录里的 orca-*.ts，没有就空", () => {
+        const hostAgentDir = join(tmpBase, "host-pi-agent");
+        mkdirSync(join(hostAgentDir, "extensions"), { recursive: true });
+        writeFileSync(join(hostAgentDir, "extensions", "orca-agent-status.ts"), "// managed\n");
+        writeFileSync(join(hostAgentDir, "extensions", "orca-titlebar-spinner.ts"), "// managed\n");
+        writeFileSync(join(hostAgentDir, "extensions", "user-own.ts"), "// user\n");
+        assert.deepEqual(discoverHostManagedExtensions(hostAgentDir), [
+            join(hostAgentDir, "extensions", "orca-agent-status.ts"),
+            join(hostAgentDir, "extensions", "orca-titlebar-spinner.ts"),
+        ]);
+        assert.deepEqual(discoverHostManagedExtensions(undefined), []);
+        assert.deepEqual(discoverHostManagedExtensions(join(tmpBase, "no-such-agent")), []);
+    });
+    it("launchedByExternalHost — 宿主账户目录算外部，hapi 自己的 agent 目录不算", () => {
+        assert.equal(launchedByExternalHost({ PI_CODING_AGENT_DIR: join(tmpBase, "host-pi-agent") }), true);
+        assert.equal(launchedByExternalHost({ PI_CODING_AGENT_DIR: join(tmpBase, "agent") }), false);
+        assert.equal(launchedByExternalHost({ PI_CODING_AGENT_DIR: "  " }), false);
+        assert.equal(launchedByExternalHost({}), false);
+    });
     it("prepareStartupEffect 组装完整 PiLaunchPlan", async () => {
         const plan = await Effect.runPromise(prepareStartupEffect(["--print", "--no-safety", "--sandbox"]));
         assert.ok(existsSync(plan.piCli));
@@ -223,7 +243,7 @@ describe("Effect 核心 API", () => {
         await assert.rejects(() => Effect.runPromise(prepareStartupEffect(["--team-role", "worker", "--team-tasks", "rel.json"])), (error) => /绝对路径/.test(error.message));
         await assert.rejects(() => Effect.runPromise(prepareStartupEffect(["--team-tasks", "/tmp/x.tasks.json"])), (error) => /--team-role/.test(error.message));
     });
-    it("prepareStartupEffect：Orca 里落成 guest 档，编排两件套不进 -e 列表，显式 master 可强制全开", async () => {
+    it("prepareStartupEffect：Orca 里落成 guest profile，编排两件套不进 -e 列表，显式 master 可强制全开", async () => {
         const keys = ["ORCA_STRUCTURED_SESSION", "ORCA_TERMINAL_HANDLE", "ORCA_WORKTREE_ID", "HAPILON_PROFILE", "HERDR_ENV"];
         const saved = Object.fromEntries(keys.map((key) => [key, process.env[key]]));
         const restore = () => {
@@ -242,18 +262,18 @@ describe("Effect 核心 API", () => {
             assert.equal(masterPlan.piEnv.HAPILON_PROFILE, "master");
             assert.equal(masterPlan.piEnv.HAPILON_HOST, "terminal");
             const masterLoaded = loadedNames(masterPlan.extensionFlags);
-            assert.ok(masterLoaded.some((name) => name.startsWith("hpl-orchestra/")), "master 档应有 hpl-orchestra");
-            assert.ok(masterLoaded.some((name) => name.startsWith("hpl-work-with/")), "master 档应有 hpl-work-with");
+            assert.ok(masterLoaded.some((name) => name.startsWith("hpl-orchestra/")), "master profile应有 hpl-orchestra");
+            assert.ok(masterLoaded.some((name) => name.startsWith("hpl-work-with/")), "master profile应有 hpl-work-with");
             process.env.ORCA_STRUCTURED_SESSION = "1";
             const guestPlan = await Effect.runPromise(prepareStartupEffect(["--print"]));
             assert.equal(guestPlan.piEnv.HAPILON_PROFILE, "guest");
             assert.equal(guestPlan.piEnv.HAPILON_HOST, "orca");
             const guestLoaded = loadedNames(guestPlan.extensionFlags);
-            assert.ok(!guestLoaded.some((name) => name.startsWith("hpl-orchestra/")), "guest 档不加载 hpl-orchestra");
-            assert.ok(!guestLoaded.some((name) => name.startsWith("hpl-work-with/")), "guest 档不加载 hpl-work-with");
+            assert.ok(!guestLoaded.some((name) => name.startsWith("hpl-orchestra/")), "guest profile不加载 hpl-orchestra");
+            assert.ok(!guestLoaded.some((name) => name.startsWith("hpl-work-with/")), "guest profile不加载 hpl-work-with");
             const shown = JSON.parse(guestPlan.piEnv.HAPILON_EXTENSIONS ?? "[]");
             assert.ok(!shown.includes("hpl-orchestra") && !shown.includes("hpl-work-with"), "启动头部展示的列表也不该有");
-            assert.ok(shown.includes("hpl-safety-gate"), "安全门两档都在场");
+            assert.ok(shown.includes("hpl-safety-gate"), "安全门两种 profile 都在场");
             process.env.HAPILON_PROFILE = "master";
             const forcedPlan = await Effect.runPromise(prepareStartupEffect(["--print"]));
             assert.equal(forcedPlan.piEnv.HAPILON_PROFILE, "master", "显式 master 是逃生口");

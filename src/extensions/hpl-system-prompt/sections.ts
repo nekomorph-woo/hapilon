@@ -269,7 +269,7 @@ export const COLLABORATION_MODES_TEXT = `三种把活分出去的方式，按「
 
 选择：自己会话里几分钟能做完的不派。要并行但不用人盯着，用子 Agent。对方有自己的上下文和终端，或者想自己盯着每个面板，用会话互联。要一个 owner 长期带固定分工，用 Team 模式。`;
 
-/** guest 档的 action-bias：换掉 master 的「长任务坚持到底」。
+/** guest profile的 action-bias：换掉 master 的「长任务坚持到底」。
  *  宿主（如 Orca）的 worker 协议是发问/派活后结束回合、等宿主唤醒；
  *  master 那句会让模型在该结束时硬撑，或守着轮询。 */
 export const GUEST_ACTION_BIAS_RULE = {

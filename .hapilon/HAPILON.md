@@ -52,11 +52,12 @@ hapilon 仓库的项目级约定。hapilon 是以 Pi Coding Agent 为内核的�
 ## 发版
 
 - 发版仅在用户明确命令时执行，走 hapilon-release 技能（时序：issue 评论 → push main → release.sh；版本号须等于 package.json 当前版本，snap 已自动迭代）。禁止手搓发版——跳过 notes 生成、tarball 冒烟、全新安装任一道门就是手搓。
-- `scripts/` 在岗清单：`release.sh`（发版全流程编排）、`issue-comments.mjs`（发版前 issue 评论检测）、`release-notes.mjs`（notes 生成器，支持 `--self-test`）、`postinstall.js`（Windows 沙箱预检，tarball/全局安装也跑）、`ensure-pi-patch.mjs`（自补丁器）、`sandbox-verify.sh`、`setup-dev-alias.sh`、`orca-pi.sh`（Orca 接入壳，hapi 不改：版本门转给内核 pi、启动前同步 Orca 托管扩展；`install` 自带自检）。
+- `scripts/` 在岗清单：`release.sh`（发版全流程编排）、`issue-comments.mjs`（发版前 issue 评论检测）、`release-notes.mjs`（notes 生成器，支持 `--self-test`）、`postinstall.js`（Windows 沙箱预检，tarball/全局安装也跑）、`ensure-pi-patch.mjs`（自补丁器）、`sandbox-verify.sh`、`setup-dev-alias.sh`。
 
 ## 目录要点
 
 - `src/extensions/hpl-*` — 内置扩展：hpl-system-prompt（系统提示全量组装，含提交纪律小节）、hpl-safety-gate、hpl-model-tiers、hpl-subagent-models（subagent 派发模型列表，Agent/TaskExecute 拦截改写）、hpl-orchestra（team/pane 编排）、hpl-work-with（会话之间互相可见、显式成组 `/ww group`、`@会话[…]` / `@new` 交接与 `ww_handback` 回传，信箱按会话地址编址并与 team mode 共用）、hpl-herdr（herdr 内的 hapi 身份与状态上报）等。
+- `src/shared/host.ts` + `src/shared/profile.ts` — 宿主判别与加载 profile：Orca 里默认 guest（不加载 hpl-orchestra、hpl-work-with，编排交给 Orca），`HAPILON_PROFILE` 可强制 master/guest。Orca 把 `PI_CODING_AGENT_DIR` 指到自己的账户目录启动 hapi，启动链据此按内核 pi 应答 `--version` 并按路径加载该目录里的 `orca-*.ts`。
 - `resources/skills/` — 内置技能库（随版本分发）。
 - `src/patch/ensure-pi-patch.ts` — 对 node_modules 的幂等补丁表，共 60 条规则 / 36 个补丁（marker 去重计数），覆盖：中段 slash 补全触发门与 `/` 键触发（pi）、状态行追加不覆盖（pi）、隐藏内置 /compact 及数组空洞过滤（pi）、每条用户消息上方一行发送时间、每个工具块顶部的开始时刻与耗时、思考块上方的开始时刻、assistant 正文上方写完的时刻（pi 已传 timestamp 未渲染，hpl-message-time 钩子渲染，settings.messageTime=false 关闭）、输入框草稿栈（pi-tui editor：原生只有一个草稿位，改成栈，↑ 压栈、回底弹栈、行末 ↓ 在草稿与当前文本之间切换）、tab 标题只显示 session 名去掉 π 前缀与目录后缀（pi，hpl-herdr 自动命名配套）、后台任务插件的 Windows shell 修复 / 耗时展示 / 完成通知进 footer / 面板圆角盒改版与翻页滚动 / 任务起止 bg-jobs 事件（hpl-herdr 撑 working 用）、pi-subagents 的 workflow 派发模型钩子与 `.hapilon` 配置目录迁移、ponytail 图标去 emoji、pi-computer-use 的会话过期自动续期 / 权限未授权提示 / toolProfile none 全部按需暴露；上游变更导致锚点失配时只有启动警告，需对照新源码更新锚点表。后台任务插件锁版 0.1.8 不升级（package.json 精确钉版，补丁锚定其源码），只有安全洞或与 pi 新版不兼容这类破坏性极强的情况才考虑升级。
 - 补丁方法：每条规则是 `{file, find, replace, occurrences, marker}` 的精确文本替换——锚点按 `find` 字符串在目标文件里定位，实际出现次数不符 `occurrences` 即判锚点失配（视为上游升级）；应用成功后行内留 marker 注释，重跑时见 marker 即跳过，保证幂等。pi 的 dist 有源文件 + bundle chunks 两个形态，同一补丁各拆一条规则都打（bundle 用内容签名定位而非 hash 文件名）。打在 pi 之外的三方包（background-tasks、pi-subagents、ponytail）用 `base: "hapilon"` 指定从 hapilon 自身依赖树解析。注释里注明「上游若自行修复，删掉这条」的规则，升级时优先检查上游是否已收敛。

@@ -137,7 +137,7 @@ export function buildHapilonInstructions(hapilonMd) {
     return `<hapilon_instructions>\n${body}\n</hapilon_instructions>`;
 }
 export function buildHapilonRules(rules, profile = "master", hostApp = "terminal") {
-    // guest 档换 action-bias 正文；Orca 里网页操作改走宿主浏览器，
+    // guest profile换 action-bias 正文；Orca 里网页操作改走宿主浏览器，
     // 用户给终端场景写的 ego-browser 规则不进场
     const builtin = BUILTIN_RULES.map((rule) => rule.name === "action-bias" && profile === "guest" ? GUEST_ACTION_BIAS_RULE : rule);
     const hostRules = profile === "guest" && hostApp === "orca" ? [ORCA_BROWSER_RULE] : [];
@@ -295,7 +295,7 @@ export function assembleSystemPrompt(opts) {
     const workflowSection = buildWorkflowSection(teamSection === "");
     const writingStyleSection = buildWritingStyleSection();
     const skillRoutingSection = buildSkillRoutingSection();
-    // guest 档不推介 team 与会话互联：两者都没加载，编排由宿主提供
+    // guest profile不推介 team 与会话互联：两者都没加载，编排由宿主提供
     const collaborationModesSection = profile === "guest" ? "" : buildCollaborationModesSection();
     const piDocSection = buildPiDocSection();
     const hapilonInstructions = buildHapilonInstructions(hapilonMd);

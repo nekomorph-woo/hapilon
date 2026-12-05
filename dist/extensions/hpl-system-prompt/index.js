@@ -30,7 +30,7 @@ export default function hplSystemPrompt(pi) {
             const hapilonCtx = collectHapilonContext(cwd, userHome);
             // 全量组装
             // 全量组装（agentDirPath 供 MCP 环境段使用）
-            // 档位取值非法时扏出去走下方降级：启动链已拦过，这里只防绕过启动链的裸 pi
+            // profile 取值非法时扏出去走下方降级：启动链已拦过，这里只防绕过启动链的裸 pi
             const profile = resolveProfile();
             if ("error" in profile)
                 throw new Error(profile.error);

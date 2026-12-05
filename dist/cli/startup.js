@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { homedir } from "node:os";
@@ -10,7 +10,7 @@ import { ensureQuietStartupEffect } from "../providers/providers.js";
 import { resolvePiCliEffect } from "../providers/pi-cli-path.js";
 import { ensureSafetyExtensionsEffect, isSafetyExtensionPath, removeSafetyExtensionsEffect, safetyExtensionPaths } from "../safety/safety-settings.js";
 import { discoverExtensionsEffect, extensionNames } from "../extensions/loader.js";
-import { isGuestExcludedExtension, resolveProfile } from "../shared/profile.js";
+import { isGuestExcludedExtension, launchedByExternalHost, resolveProfile } from "../shared/profile.js";
 import { ensureExtensionConfigsEffect } from "../extensions/ensure-configs.js";
 import { ensurePiPatch, warnIfPiPatchStale } from "../patch/ensure-pi-patch.js";
 import { resolveNpmExtensionPathsEffect, resolveNpmExtensionsBeforeHplEffect } from "../extensions/npm-extensions.js";
@@ -44,6 +44,22 @@ export function discoverHerdrPiExtension(userPiAgentDir) {
     const agentDir = userPiAgentDir || join(homedir(), ".pi", "agent");
     const extensionPath = join(agentDir, "extensions", "herdr-agent-state.ts");
     return existsSync(extensionPath) ? extensionPath : undefined;
+}
+/**
+ * 外部启动器装进它自己 pi 目录的托管扩展（Orca 的 orca-*.ts：状态上报、标题等）。
+ * hapi 重定向了 PI_CODING_AGENT_DIR，pi 不会扫那个目录，这里按路径直接加载，
+ * 每次启动都是对方的最新版。只认 orca- 前缀：同一目录里用户给原版 pi 装的扩展不算。
+ */
+export function discoverHostManagedExtensions(hostAgentDir) {
+    if (!hostAgentDir)
+        return [];
+    const dir = join(hostAgentDir, "extensions");
+    if (!existsSync(dir))
+        return [];
+    return readdirSync(dir)
+        .filter((name) => name.startsWith("orca-") && name.endsWith(".ts"))
+        .sort()
+        .map((name) => join(dir, name));
 }
 export const prepareStartupEffect = (args) => Effect.gen(function* () {
     const home = yield* hapilonHomeEffect.pipe(Effect.mapError(toStartupError));
@@ -111,7 +127,7 @@ export const prepareStartupEffect = (args) => Effect.gen(function* () {
     if ("error" in profile) {
         return yield* Effect.fail(new StartupError({ message: profile.error }));
     }
-    // guest 档不加载编排扩展：Orca 这类宿主自带 worker 与信箱，留着会抢活
+    // guest profile不加载编排扩展：Orca 这类宿主自带 worker 与信箱，留着会抢活
     const allExtensions = (yield* discoverExtensionsEffect()).filter((extension) => !isSafetyExtensionPath(extension)).filter((extension) => profile.profile === "master" || !isGuestExcludedExtension(extensionNames([extension])[0]));
     const npmExtensions = yield* resolveNpmExtensionPathsEffect.pipe(Effect.mapError(toStartupError));
     // ponytail 等先于 hpl 组加载：其 sections 贡献才能被 hpl-system-prompt 内联
@@ -123,7 +139,12 @@ export const prepareStartupEffect = (args) => Effect.gen(function* () {
     const herdrExtension = process.env.HAPILON_HERDR_PI_INTEGRATION === "1"
         ? discoverHerdrPiExtension(process.env["PI_CODING_AGENT_DIR"])
         : undefined;
-    const extensionFlags = [...npmExtensionsBeforeHpl, ...allExtensions, ...npmExtensions, ...herdrExtension ? [herdrExtension] : []]
+    // 宿主的托管扩展与 profile 无关：在 Orca 里强制 master 也要向 Orca 上报状态。
+    // 目录里没有 orca-*.ts 就什么也不加，非 Orca 环境零影响
+    const hostManagedExtensions = launchedByExternalHost()
+        ? discoverHostManagedExtensions(process.env["PI_CODING_AGENT_DIR"])
+        : [];
+    const extensionFlags = [...npmExtensionsBeforeHpl, ...allExtensions, ...npmExtensions, ...hostManagedExtensions, ...herdrExtension ? [herdrExtension] : []]
         .flatMap((extension) => ["-e", extension]);
     if (noEcon) {
         const econ = yield* Effect.tryPromise({

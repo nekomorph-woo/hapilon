@@ -74,7 +74,7 @@ export interface AssembleOptions {
   runModeText?: string;
   /** Team personality; the two fields are mutually exclusive at assembly time. */
   team?: { orchestrator?: string; role?: string };
-  /** 加载档位与宿主（启动链注入 env，调用点解析后传入）；缺省按 master / 终端组装 */
+  /** 加载 profile 与宿主（启动链注入 env，调用点解析后传入）；缺省按 master / 终端组装 */
   profile?: Profile;
   hostApp?: HostApp;
   /** 项目 .hapilon/CONTEXT.md 领域词汇表内容（null=未建）——存在时内联进 prompt */
@@ -234,7 +234,7 @@ export function buildHapilonRules(
   profile: Profile = "master",
   hostApp: HostApp = "terminal",
 ): string {
-  // guest 档换 action-bias 正文；Orca 里网页操作改走宿主浏览器，
+  // guest profile换 action-bias 正文；Orca 里网页操作改走宿主浏览器，
   // 用户给终端场景写的 ego-browser 规则不进场
   const builtin = BUILTIN_RULES.map((rule) =>
     rule.name === "action-bias" && profile === "guest" ? GUEST_ACTION_BIAS_RULE : rule,
@@ -448,7 +448,7 @@ export function assembleSystemPrompt(opts: AssembleOptions): string {
   const workflowSection = buildWorkflowSection(teamSection === "");
   const writingStyleSection = buildWritingStyleSection();
   const skillRoutingSection = buildSkillRoutingSection();
-  // guest 档不推介 team 与会话互联：两者都没加载，编排由宿主提供
+  // guest profile不推介 team 与会话互联：两者都没加载，编排由宿主提供
   const collaborationModesSection = profile === "guest" ? "" : buildCollaborationModesSection();
   const piDocSection = buildPiDocSection();
   const hapilonInstructions = buildHapilonInstructions(hapilonMd);

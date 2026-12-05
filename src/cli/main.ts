@@ -5,6 +5,7 @@ import { COMMANDS } from "./commands.js";
 import { Effect } from "effect";
 import { prepareStartupEffect } from "./startup.js";
 import { hasFlag } from "../config/config-io.js";
+import { launchedByExternalHost } from "../shared/profile.js";
 
 export async function main(): Promise<void> {
   const args = process.argv.slice(2);
@@ -21,6 +22,14 @@ export async function main(): Promise<void> {
 
   if (args.includes("--version") || args.includes("-v")) {
     const { getVersion } = await import("./help.js");
+    // 外部启动器把 hapi 当 pi 启动，启动前的版本门要的是内核 pi 的版本（如 Orca 要求 ≥ 0.84.0）。
+    // 说明走 stderr 且不带 x.y.z，免得被对方的版本解析先抓到。
+    if (launchedByExternalHost()) {
+      const { readPiVersion } = await import("../providers/pi-cli-path.js");
+      console.log(readPiVersion());
+      console.error("hapilon 以内核 pi 的版本应答：检测到 PI_CODING_AGENT_DIR 被外部启动器改写");
+      return;
+    }
     console.log(getVersion());
     return;
   }
