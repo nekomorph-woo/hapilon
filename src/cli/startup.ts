@@ -10,6 +10,7 @@ import { ensureQuietStartupEffect } from "../providers/providers.js";
 import { resolvePiCliEffect } from "../providers/pi-cli-path.js";
 import { ensureSafetyExtensionsEffect, isSafetyExtensionPath, removeSafetyExtensionsEffect, safetyExtensionPaths } from "../safety/safety-settings.js";
 import { discoverExtensionsEffect, extensionNames } from "../extensions/loader.js";
+import { isGuestExcludedExtension, resolveProfile } from "../shared/profile.js";
 import { ensureExtensionConfigsEffect } from "../extensions/ensure-configs.js";
 import { ensurePiPatch, warnIfPiPatchStale } from "../patch/ensure-pi-patch.js";
 import { resolveNpmExtensionPathsEffect, resolveNpmExtensionsBeforeHplEffect } from "../extensions/npm-extensions.js";
@@ -132,8 +133,15 @@ export const prepareStartupEffect = (args: string[]): Effect.Effect<PiLaunchPlan
   // pi 单独升级时 postinstall 不会重跑，补丁靠这里兜底（约 3ms，已补丁即只读判标记）
   yield* Effect.sync(() => warnIfPiPatchStale(ensurePiPatch()));
 
+  const profile = resolveProfile();
+  if ("error" in profile) {
+    return yield* Effect.fail(new StartupError({ message: profile.error }));
+  }
+  // guest 档不加载编排扩展：Orca 这类宿主自带 worker 与信箱，留着会抢活
   const allExtensions = (yield* discoverExtensionsEffect()).filter(
     (extension) => !isSafetyExtensionPath(extension),
+  ).filter(
+    (extension) => profile.profile === "master" || !isGuestExcludedExtension(extensionNames([extension])[0]),
   );
   const npmExtensions = yield* resolveNpmExtensionPathsEffect.pipe(Effect.mapError(toStartupError));
   // ponytail 等先于 hpl 组加载：其 sections 贡献才能被 hpl-system-prompt 内联
@@ -170,6 +178,8 @@ export const prepareStartupEffect = (args: string[]): Effect.Effect<PiLaunchPlan
     PI_CODING_AGENT_DIR: agentDirPath,
     PI_SKIP_VERSION_CHECK: "1",
     HAPILON_EXTENSIONS: JSON.stringify(extensionNames(displayedExtensions)),
+    HAPILON_PROFILE: profile.profile,
+    HAPILON_HOST: profile.hostApp,
     HAPILON_VERSION: getVersion(),
     HAPILON_CLI_PATH: hapilonCliPath,
     // 未设 AM_HOME 时才注入，用户显式指定优先

@@ -223,6 +223,47 @@ describe("Effect 核心 API", () => {
         await assert.rejects(() => Effect.runPromise(prepareStartupEffect(["--team-role", "worker", "--team-tasks", "rel.json"])), (error) => /绝对路径/.test(error.message));
         await assert.rejects(() => Effect.runPromise(prepareStartupEffect(["--team-tasks", "/tmp/x.tasks.json"])), (error) => /--team-role/.test(error.message));
     });
+    it("prepareStartupEffect：Orca 里落成 guest 档，编排两件套不进 -e 列表，显式 master 可强制全开", async () => {
+        const keys = ["ORCA_STRUCTURED_SESSION", "ORCA_TERMINAL_HANDLE", "ORCA_WORKTREE_ID", "HAPILON_PROFILE", "HERDR_ENV"];
+        const saved = Object.fromEntries(keys.map((key) => [key, process.env[key]]));
+        const restore = () => {
+            for (const key of keys) {
+                if (saved[key] === undefined)
+                    delete process.env[key];
+                else
+                    process.env[key] = saved[key];
+            }
+        };
+        const loadedNames = (flags) => flags.filter((flag, index) => flags[index - 1] === "-e").map((path) => path.split("/").slice(-2).join("/"));
+        try {
+            for (const key of keys)
+                delete process.env[key];
+            const masterPlan = await Effect.runPromise(prepareStartupEffect(["--print"]));
+            assert.equal(masterPlan.piEnv.HAPILON_PROFILE, "master");
+            assert.equal(masterPlan.piEnv.HAPILON_HOST, "terminal");
+            const masterLoaded = loadedNames(masterPlan.extensionFlags);
+            assert.ok(masterLoaded.some((name) => name.startsWith("hpl-orchestra/")), "master 档应有 hpl-orchestra");
+            assert.ok(masterLoaded.some((name) => name.startsWith("hpl-work-with/")), "master 档应有 hpl-work-with");
+            process.env.ORCA_STRUCTURED_SESSION = "1";
+            const guestPlan = await Effect.runPromise(prepareStartupEffect(["--print"]));
+            assert.equal(guestPlan.piEnv.HAPILON_PROFILE, "guest");
+            assert.equal(guestPlan.piEnv.HAPILON_HOST, "orca");
+            const guestLoaded = loadedNames(guestPlan.extensionFlags);
+            assert.ok(!guestLoaded.some((name) => name.startsWith("hpl-orchestra/")), "guest 档不加载 hpl-orchestra");
+            assert.ok(!guestLoaded.some((name) => name.startsWith("hpl-work-with/")), "guest 档不加载 hpl-work-with");
+            const shown = JSON.parse(guestPlan.piEnv.HAPILON_EXTENSIONS ?? "[]");
+            assert.ok(!shown.includes("hpl-orchestra") && !shown.includes("hpl-work-with"), "启动头部展示的列表也不该有");
+            assert.ok(shown.includes("hpl-safety-gate"), "安全门两档都在场");
+            process.env.HAPILON_PROFILE = "master";
+            const forcedPlan = await Effect.runPromise(prepareStartupEffect(["--print"]));
+            assert.equal(forcedPlan.piEnv.HAPILON_PROFILE, "master", "显式 master 是逃生口");
+            process.env.HAPILON_PROFILE = "slave";
+            await assert.rejects(() => Effect.runPromise(prepareStartupEffect(["--print"])), (error) => /master 或 guest/.test(error.message));
+        }
+        finally {
+            restore();
+        }
+    });
     it("readHapilonMdEffect 读取失败走 ReadHapilonMdError Fail 通道", () => {
         const missing = join(tmpBase, "missing-HAPILON.md");
         const exit = Effect.runSyncExit(readHapilonMdEffect([missing]));

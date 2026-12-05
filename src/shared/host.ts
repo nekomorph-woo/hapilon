@@ -1,7 +1,9 @@
 /**
- * host.ts — /team 的宿主判别（唯一出处）。
+ * host.ts — 宿主判别（唯一出处）。
  *
- * 一个已解析的宿主只有三种结果：
+ * 两层判别：
+ * - detectHostApp：把 hapi 装在里面的那个应用（orca / herdr / 终端），决定加载档位。
+ * - resolveHost：/team 的宿主身份。一个已解析的宿主只有三种结果：
  * - tui  ：HERDR_ENV=1 且 HERDR_PANE_ID 非空（herdr 面板内）。
  * - core ：HC_TERMINAL_ID 非空且不在 herdr 面板内（herdr-core 终端里直接跑 hapi）。
  * - none ：两者皆缺，或身份嵌套/残缺（歧义）。
@@ -35,6 +37,17 @@ function coreNamespace(env: HostEnv): string | undefined {
 }
 
 export type HostEnv = Readonly<Record<string, string | undefined>>;
+
+/** 把 hapi 装在里面的那个应用；决定加载档位（见 profile.ts）。 */
+export type HostApp = "orca" | "herdr" | "terminal";
+
+export function detectHostApp(env: HostEnv = process.env): HostApp {
+  // Orca 的结构化聊天带 ORCA_STRUCTURED_SESSION，终端面板带 ORCA_TERMINAL_HANDLE / ORCA_WORKTREE_ID。
+  // 先于 herdr 判：Orca 面板里理论上也可能同时有 HERDR_*，以最外层的容器为准。
+  if (env.ORCA_STRUCTURED_SESSION || env.ORCA_TERMINAL_HANDLE || env.ORCA_WORKTREE_ID) return "orca";
+  if (env.HERDR_ENV === "1") return "herdr";
+  return "terminal";
+}
 
 export function resolveHost(env: HostEnv = process.env): Host {
   const herdrActive = env.HERDR_ENV === "1";
