@@ -106,7 +106,7 @@ hapilon --model "tier:sonnet[0]"
 
 例如修一个失败的测试，owner 负责明确范围和验收命令，Worker 实现并回报验证结果，Review 只读检查改动。派发和回报可通过信箱排队，`hapilon team-status` 显示角色状态、任务进度和回执。团队也支持体验官、讨论成员和自定义角色。herdr-app 用户可运行 `hapilon setup-herdr` 添加启动入口。
 
-在 Orca（stablyai/orca）里用 hapilon：运行 `hapi setup-orca`，它生成启动入口（`~/.local/bin/hapi`）、把会话历史软链给 Orca、按 Orca 的方式自检版本探测；再把 Orca 设置里 Pi 的 Command 指向它打印的入口，原生聊天和终端面板启动的就是 hapilon。hapi 认出 Orca 后自动切成 guest profile：不加载 team 与会话互联（编排交给 Orca），压缩走 pi 原生（Orca 的 `/compact` 可用），启动前的版本检查按内核 pi 的版本应答，Orca 装在自己 pi 目录里的状态扩展按路径加载。在 Orca 里想要全量能力设 `HAPILON_PROFILE=master`。
+在 Orca（stablyai/orca）里用 hapilon：运行 `hapi setup-orca`，它生成启动入口（`~/.local/bin/hapi`）、把会话历史软链给 Orca、按 Orca 的方式自检版本探测；再把 Orca 设置里 Pi 的 Command 指向它打印的入口，原生聊天和终端面板启动的就是 hapilon。hapi 认出 Orca 后自动切成 guest profile：不加载 team 与会话互联（编排交给 Orca），压缩走 pi 原生（Orca 的 `/compact` 可用），后台任务没跑完时 Orca 不会把 hapi 当闲置回收，启动前的版本检查按内核 pi 的版本应答，Orca 装在自己 pi 目录里的状态扩展按路径加载。在 Orca 里想要全量能力设 `HAPILON_PROFILE=master`。
 
 ## 工具与扩展
 
