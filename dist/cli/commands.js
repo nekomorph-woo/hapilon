@@ -29,6 +29,15 @@ export const COMMANDS = [
         },
     },
     {
+        name: "setup-orca",
+        description: "接入 Orca：生成启动入口、把会话历史软链给 Orca、按 Orca 的方式自检版本探测",
+        usage: `${cliIdentity.cliName} setup-orca`,
+        handler: async () => {
+            const { setupOrca } = await import("./setup-orca.js");
+            await setupOrca();
+        },
+    },
+    {
         name: "doctor",
         description: "诊断 hapilon 配置状态（版本、目录、provider 认证）",
         usage: `${cliIdentity.cliName} doctor`,
