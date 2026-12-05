@@ -40,10 +40,12 @@ describe("resolveProfile", () => {
     });
 });
 describe("isGuestExcludedExtension", () => {
-    it("只排除编排两件套", () => {
+    it("排除编排两件套和 billion-context，其余都留", () => {
         assert.equal(isGuestExcludedExtension("hpl-orchestra"), true);
         assert.equal(isGuestExcludedExtension("hpl-work-with"), true);
+        assert.equal(isGuestExcludedExtension("billion-context-pi"), true);
         assert.equal(isGuestExcludedExtension("hpl-herdr"), false);
         assert.equal(isGuestExcludedExtension("hpl-safety-gate"), false);
+        assert.equal(isGuestExcludedExtension("@nklisch/pi-background-tasks"), false);
     });
 });

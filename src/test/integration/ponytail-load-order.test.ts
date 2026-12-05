@@ -97,7 +97,7 @@ describe("加载顺序稳定性（ponytail 先于 hpl）", () => {
 
   it("hpl → ponytail 按 hapilon 注入顺序加载后 prompt 链式拼接正确（端到端）", async () => {
     const ponytailEntry = Effect.runSync(resolveNpmExtensionsBeforeHplEffect)[0];
-    const npmRest: string[] = Effect.runSync(resolveNpmExtensionPathsEffect);
+    const npmRest: string[] = Effect.runSync(resolveNpmExtensionPathsEffect());
     assert.ok(!npmRest.some((p) => p.includes("ponytail")), "ponytail 不在主体组");
 
     // 与 startup 同序：BEFORE_HPL 组在前、hpl 在后

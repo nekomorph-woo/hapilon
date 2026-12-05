@@ -326,6 +326,7 @@ describe("Effect 核心 API", () => {
       const masterLoaded = loadedNames(masterPlan.extensionFlags);
       assert.ok(masterLoaded.some((name) => name.startsWith("hpl-orchestra/")), "master profile应有 hpl-orchestra");
       assert.ok(masterLoaded.some((name) => name.startsWith("hpl-work-with/")), "master profile应有 hpl-work-with");
+      assert.ok(masterPlan.extensionFlags.some((flag) => flag.includes("billion-context-pi/")), "master profile应有 billion-context");
 
       process.env.ORCA_STRUCTURED_SESSION = "1";
       const guestPlan = await Effect.runPromise(prepareStartupEffect(["--print"]));
@@ -334,6 +335,8 @@ describe("Effect 核心 API", () => {
       const guestLoaded = loadedNames(guestPlan.extensionFlags);
       assert.ok(!guestLoaded.some((name) => name.startsWith("hpl-orchestra/")), "guest profile不加载 hpl-orchestra");
       assert.ok(!guestLoaded.some((name) => name.startsWith("hpl-work-with/")), "guest profile不加载 hpl-work-with");
+      assert.ok(!guestPlan.extensionFlags.some((flag) => flag.includes("billion-context-pi/")), "guest profile不加载 billion-context");
+      assert.ok(guestLoaded.some((name) => name.startsWith("hpl-guest/")), "guest profile由 hpl-guest 把 /compact 还回来");
       const shown = JSON.parse(guestPlan.piEnv.HAPILON_EXTENSIONS ?? "[]") as string[];
       assert.ok(!shown.includes("hpl-orchestra") && !shown.includes("hpl-work-with"), "启动头部展示的列表也不该有");
       assert.ok(shown.includes("hpl-safety-gate"), "安全门两种 profile 都在场");

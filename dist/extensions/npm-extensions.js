@@ -43,6 +43,7 @@ const NPM_EXTENSIONS = [
     // 它会 cancel pi 原生 compaction（session_before_compact 钩子）——压缩权移交。
     // ⚠ 互斥：永不与 `bili plugin install pi` 的 native 形态双开（双压）。
     // 内置 delegate subagent 由 hapilon 种子的 ~/.pi/acp.json（delegate.enabled:false）关闭。
+    // guest profile 不加载：宿主的 Compact 走 pi 原生压缩，被它 cancel 后静默无效。
     ["billion-context-pi", "dist/index.js"],
     // 计算机与浏览器驾驶（实测对过的扩展）：
     // computer-use 走 Cua Driver（macOS 需辅助功能+屏幕录制权限），工具前缀 computer_use_*；
@@ -131,7 +132,7 @@ export function resolveExtensionEntry(pkg, entry, resolve) {
  * @returns 入口绝对路径数组（与 NPM_EXTENSIONS 声明顺序一致）
  */
 export function resolveNpmExtensionPaths() {
-    const result = Effect.runSync(Effect.either(resolveNpmExtensionPathsEffect));
+    const result = Effect.runSync(Effect.either(resolveNpmExtensionPathsEffect()));
     if (result._tag === "Left")
         throw new Error(result.left.message);
     return result.right;
@@ -145,7 +146,8 @@ export const resolveNpmExtensionsBeforeHplEffect = Effect.gen(function* () {
     const require = createRequire(import.meta.url);
     return yield* Effect.forEach(NPM_EXTENSIONS_BEFORE_HPL, ([pkg, entry]) => resolveExtensionEntryEffect(pkg, entry, (id) => require.resolve(id)));
 });
-export const resolveNpmExtensionPathsEffect = Effect.gen(function* () {
+/** 解析 npm 扩展入口；exclude 按包名剔除（guest profile 用） */
+export const resolveNpmExtensionPathsEffect = (exclude = () => false) => Effect.gen(function* () {
     const require = createRequire(import.meta.url);
-    return yield* Effect.forEach(NPM_EXTENSIONS, ([pkg, entry]) => resolveExtensionEntryEffect(pkg, entry, (id) => require.resolve(id)));
+    return yield* Effect.forEach(NPM_EXTENSIONS.filter(([pkg]) => !exclude(pkg)), ([pkg, entry]) => resolveExtensionEntryEffect(pkg, entry, (id) => require.resolve(id)));
 });

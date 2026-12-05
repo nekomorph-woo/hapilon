@@ -152,13 +152,15 @@ export const prepareStartupEffect = (args: string[]): Effect.Effect<PiLaunchPlan
   if ("error" in profile) {
     return yield* Effect.fail(new StartupError({ message: profile.error }));
   }
-  // guest profile不加载编排扩展：Orca 这类宿主自带 worker 与信箱，留着会抢活
+  // guest profile不加载与宿主重叠的扩展（清单见 shared/profile）：Orca 这类宿主自带 worker、信箱与压缩
   const allExtensions = (yield* discoverExtensionsEffect()).filter(
     (extension) => !isSafetyExtensionPath(extension),
   ).filter(
     (extension) => profile.profile === "master" || !isGuestExcludedExtension(extensionNames([extension])[0]),
   );
-  const npmExtensions = yield* resolveNpmExtensionPathsEffect.pipe(Effect.mapError(toStartupError));
+  const npmExtensions = yield* resolveNpmExtensionPathsEffect(
+    (pkg) => profile.profile === "guest" && isGuestExcludedExtension(pkg),
+  ).pipe(Effect.mapError(toStartupError));
   // ponytail 等先于 hpl 组加载：其 sections 贡献才能被 hpl-system-prompt 内联
   const npmExtensionsBeforeHpl = yield* resolveNpmExtensionsBeforeHplEffect.pipe(Effect.mapError(toStartupError));
   // herdr 集成探测须读用户的原生 PI_CODING_AGENT_DIR，而非下方 piEnv 覆盖后的 hapilon agentDir。

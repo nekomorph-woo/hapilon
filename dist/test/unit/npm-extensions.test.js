@@ -5,7 +5,8 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Effect } from "effect";
-import { resolveNpmExtensionPaths, resolveExtensionEntry, resolveNpmExtensionsBeforeHplEffect } from "../../extensions/npm-extensions.js";
+import { resolveNpmExtensionPaths, resolveExtensionEntry, resolveNpmExtensionsBeforeHplEffect, resolveNpmExtensionPathsEffect } from "../../extensions/npm-extensions.js";
+import { isGuestExcludedExtension } from "../../shared/profile.js";
 describe("resolveNpmExtensionPaths()", () => {
     it("解析出全部 npm 扩展的绝对入口路径", () => {
         const paths = resolveNpmExtensionPaths();
@@ -28,6 +29,13 @@ describe("resolveNpmExtensionPaths()", () => {
         assert.ok(btw.endsWith("@narumitw/pi-btw/dist/index.ts"), `btw: ${btw}`);
         assert.ok(webAccess.endsWith("pi-web-access/index.ts"), `web-access: ${webAccess}`);
         assert.ok(goalX.endsWith("pi-goal-x/extensions/goal.ts"), `goal-x: ${goalX}`);
+    });
+    it("exclude 按包名剔除：guest profile 下 billion-context 不在，其余顺序不变", async () => {
+        const all = resolveNpmExtensionPaths();
+        const guest = await Effect.runPromise(resolveNpmExtensionPathsEffect(isGuestExcludedExtension));
+        assert.equal(guest.length, all.length - 1);
+        assert.ok(!guest.some((p) => p.includes("billion-context-pi")));
+        assert.deepEqual(guest, all.filter((p) => !p.includes("billion-context-pi")));
     });
     it("MCP 走 pi 内置（builtin:mcp），npm 扩展里没有 adapter", () => {
         const paths = resolveNpmExtensionPaths();

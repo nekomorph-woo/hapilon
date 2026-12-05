@@ -21,8 +21,12 @@ export function resolveProfile(env = process.env) {
     }
     return { profile: hostApp === "orca" ? "guest" : "master", hostApp };
 }
-/** guest profile不加载的内置扩展：编排由宿主提供，留着会和宿主抢活。 */
-const GUEST_EXCLUDED_EXTENSIONS = new Set(["hpl-orchestra", "hpl-work-with"]);
+/**
+ * guest profile不加载的扩展：内置扩展按目录名，npm 扩展按包名。
+ * 编排两件套与宿主的 worker、信箱重叠；billion-context 会 cancel pi 原生压缩，
+ * 宿主（Orca 的 Compact）走的正是原生压缩。
+ */
+const GUEST_EXCLUDED_EXTENSIONS = new Set(["hpl-orchestra", "hpl-work-with", "billion-context-pi"]);
 export function isGuestExcludedExtension(extensionName) {
     return GUEST_EXCLUDED_EXTENSIONS.has(extensionName);
 }
