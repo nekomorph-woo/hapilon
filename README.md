@@ -106,6 +106,8 @@ hapilon --model "tier:sonnet[0]"
 
 例如修一个失败的测试，owner 负责明确范围和验收命令，Worker 实现并回报验证结果，Review 只读检查改动。派发和回报可通过信箱排队，`hapilon team-status` 显示角色状态、任务进度和回执。团队也支持体验官、讨论成员和自定义角色。herdr-app 用户可运行 `hapilon setup-herdr` 添加启动入口。
 
+在 Orca（stablyai/orca）里用 hapilon：运行随包的 `scripts/orca-pi.sh install`，再把 Orca 设置里 Pi 的 Command 指向生成的 `~/.orca/orca-pi`。Orca 的原生聊天和终端面板启动的就是 hapilon；hapi 自身不改，Orca 的 pi 版本门和状态扩展由这层壳衔接。
+
 ## 工具与扩展
 
 hapilon 随包加载 [内置扩展](src/extensions/) 和 [第三方扩展](src/extensions/npm-extensions.ts)。MCP 由 Pi 内核提供，可在 `~/.hapilon/agent/mcp.json` 配置服务，再用 `/mcp` 管理连接或登录。服务的配置格式见 [Pi MCP 文档](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/mcp.md)。
