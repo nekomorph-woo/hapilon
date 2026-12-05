@@ -513,6 +513,25 @@ describe("buildHapilonRules", () => {
     assert.equal(result.split('name="action-bias"').length - 1, 1);
     assert.ok(!result.includes("旧拷贝"), "同名文件规则被跳过");
   });
+
+  it("guest 档：action-bias 换成宿主协议版，report-shape 不变", () => {
+    const result = buildHapilonRules([], "guest");
+    assert.ok(result.includes("回合的边界由宿主定"), "guest 版正文在场");
+    assert.ok(!result.includes("长任务坚持到目标完全达成"), "master 版「坚持到底」不进场");
+    assert.ok(result.includes('name="report-shape"'));
+  });
+
+  it("Orca 里的 guest：ego-browser 规则换成 Orca 浏览器；master 不动用户的规则", () => {
+    const ego = { name: "ego-browser", content: "默认用 ego-browser" };
+    const guest = buildHapilonRules([ego], "guest", "orca");
+    assert.ok(guest.includes('name="orca-browser"'));
+    assert.ok(!guest.includes("默认用 ego-browser"), "终端场景的 ego 规则不进场");
+    const forcedMaster = buildHapilonRules([ego], "master", "orca");
+    assert.ok(forcedMaster.includes("默认用 ego-browser"), "显式 master 是逃生口");
+    assert.ok(!forcedMaster.includes('name="orca-browser"'));
+    const guestTerminal = buildHapilonRules([ego], "guest", "terminal");
+    assert.ok(guestTerminal.includes("默认用 ego-browser"), "非 Orca 宿主不换浏览器");
+  });
 });
 
 describe("buildEnvironmentSection", () => {
@@ -808,6 +827,14 @@ describe("assembleSystemPrompt", () => {
       result.includes("Current working directory: /test/project\nRun mode: installed release"),
       "模式行紧跟 cwd 行",
     );
+  });
+
+  it("guest 档不推介 team 与会话互联，master 档照旧", () => {
+    assert.ok(assembleSystemPrompt(defaultOpts).includes("<collaboration_modes>"));
+    const guest = assembleSystemPrompt({ ...defaultOpts, profile: "guest", hostApp: "orca" });
+    assert.ok(!guest.includes("<collaboration_modes>"), "guest 不加载 team/ww，也不推介");
+    assert.ok(guest.includes("回合的边界由宿主定"), "guest 版 action-bias 随 rules 段进场");
+    assert.ok(assembleSystemPrompt({ ...defaultOpts, profile: "master", hostApp: "orca" }).includes("<collaboration_modes>"));
   });
 
   it("正常路径: 全量 section（含 contextFiles/skills/append）与顺序断言", () => {

@@ -37,13 +37,16 @@ import {
   COLLABORATION_MODES_TEXT,
   WRITING_STYLE_TEXT,
   BUILTIN_RULES,
+  GUEST_ACTION_BIAS_RULE,
+  ORCA_BROWSER_RULE,
 } from "./sections.js";
 import { getPolicySection } from "../hpl-effect-policy/bridge.js";
 import { hapilonHome } from "../../config/hapilon-home.js";
 import { getAddedDirs } from "../hpl-add-dir/bridge.js";
 import { buildContextInjection } from "../hpl-add-dir/context.js";
 import { buildTeamRoleSection, MISSING_ROLE_SECTION } from "../hpl-orchestra/roles.js";
-import { resolveHost } from "../../shared/host.js";
+import { resolveHost, type HostApp } from "../../shared/host.js";
+import type { Profile } from "../../shared/profile.js";
 
 // ── Types ──────────────────────────────────────────────────────────────
 
@@ -71,6 +74,9 @@ export interface AssembleOptions {
   runModeText?: string;
   /** Team personality; the two fields are mutually exclusive at assembly time. */
   team?: { orchestrator?: string; role?: string };
+  /** 加载档位与宿主（启动链注入 env，调用点解析后传入）；缺省按 master / 终端组装 */
+  profile?: Profile;
+  hostApp?: HostApp;
   /** 项目 .hapilon/CONTEXT.md 领域词汇表内容（null=未建）——存在时内联进 prompt */
   domainGlossary?: string | null;
   /** 当前会话模型；input 含 image 时 vision 段落改为直接读图引导 */
@@ -223,14 +229,26 @@ export function buildHapilonInstructions(hapilonMd: FileEntry[]): string {
   return `<hapilon_instructions>\n${body}\n</hapilon_instructions>`;
 }
 
-export function buildHapilonRules(rules: RuleEntry[]): string {
+export function buildHapilonRules(
+  rules: RuleEntry[],
+  profile: Profile = "master",
+  hostApp: HostApp = "terminal",
+): string {
+  // guest 档换 action-bias 正文；Orca 里网页操作改走宿主浏览器，
+  // 用户给终端场景写的 ego-browser 规则不进场
+  const builtin = BUILTIN_RULES.map((rule) =>
+    rule.name === "action-bias" && profile === "guest" ? GUEST_ACTION_BIAS_RULE : rule,
+  );
+  const hostRules = profile === "guest" && hostApp === "orca" ? [ORCA_BROWSER_RULE] : [];
   // name 属性与正文均转义。内置基线恒在场，同名文件规则跳过：
   // 用户全局层残留旧拷贝时会双注入同一份纪律
+  const dropped = new Set([...builtin, ...hostRules].map((rule) => rule.name));
+  if (profile === "guest" && hostApp === "orca") dropped.add("ego-browser");
   const fileItems = rules
-    .filter((r) => !BUILTIN_RULES.some((b) => b.name === r.name))
+    .filter((r) => !dropped.has(r.name))
     .map((r) => `<rule name="${xmlEscape(r.name)}">\n${xmlEscape(r.content)}\n</rule>`);
   const items = [
-    ...BUILTIN_RULES.map(
+    ...[...builtin, ...hostRules].map(
       (r) => `<rule name="${xmlEscape(r.name)}">\n${xmlEscape(r.content)}\n</rule>`,
     ),
     ...fileItems,
@@ -391,6 +409,8 @@ export function assembleSystemPrompt(opts: AssembleOptions): string {
     agentDirPath,
     runModeText,
     team,
+    profile = "master",
+    hostApp = "terminal",
     extensionSections,
     domainGlossary,
     model,
@@ -428,10 +448,11 @@ export function assembleSystemPrompt(opts: AssembleOptions): string {
   const workflowSection = buildWorkflowSection(teamSection === "");
   const writingStyleSection = buildWritingStyleSection();
   const skillRoutingSection = buildSkillRoutingSection();
-  const collaborationModesSection = buildCollaborationModesSection();
+  // guest 档不推介 team 与会话互联：两者都没加载，编排由宿主提供
+  const collaborationModesSection = profile === "guest" ? "" : buildCollaborationModesSection();
   const piDocSection = buildPiDocSection();
   const hapilonInstructions = buildHapilonInstructions(hapilonMd);
-  const hapilonRulesSection = buildHapilonRules(hapilonRules);
+  const hapilonRulesSection = buildHapilonRules(hapilonRules, profile, hostApp);
   const domainGlossarySection = buildDomainGlossarySection(domainGlossary);
   const contextFilesSection = buildContextSection(contextFiles);
   const externalDirsSection = buildExternalDirsSection();

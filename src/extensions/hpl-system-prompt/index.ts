@@ -16,6 +16,7 @@ import { assembleSystemPrompt, collectHapilonContext } from "./assemble.js";
 import { buildRunModeText } from "./sections.js";
 import { agentDir } from "../../config/hapilon-home.js";
 import { getTeamSections } from "../hpl-orchestra/bridge.js";
+import { resolveProfile } from "../../shared/profile.js";
 
 export default function hplSystemPrompt(pi: ExtensionAPI): void {
   // os.homedir():POSIX 读 HOME,Windows 读 USERPROFILE——process.env.HOME
@@ -36,6 +37,9 @@ export default function hplSystemPrompt(pi: ExtensionAPI): void {
 
       // 全量组装
       // 全量组装（agentDirPath 供 MCP 环境段使用）
+      // 档位取值非法时扏出去走下方降级：启动链已拦过，这里只防绕过启动链的裸 pi
+      const profile = resolveProfile();
+      if ("error" in profile) throw new Error(profile.error);
       const systemPrompt = assembleSystemPrompt({
         toolSnippets: opts.toolSnippets ?? {},
         selectedTools: opts.selectedTools,
@@ -50,6 +54,8 @@ export default function hplSystemPrompt(pi: ExtensionAPI): void {
         agentDirPath: agentDir(),
         runModeText: buildRunModeText(),
         team: getTeamSections(),
+        profile: profile.profile,
+        hostApp: profile.hostApp,
         extensionSections: opts.sections as Record<string, string> | undefined,
         model: ctx.model,
       });

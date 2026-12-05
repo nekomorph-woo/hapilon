@@ -14,7 +14,7 @@ import { collectUpward, readHapilonMd, readRules, } from "../../shared/files.js"
 import { existsSync } from "node:fs";
 import { xmlEscape } from "../../shared/format.js";
 import { wrapSystemPrompt } from "./xml.js";
-import { ROLE_TEXT, CUSTOM_TOOLS_NOTE, buildPiDocText, buildMcpSectionText, BUILTIN_GUIDELINES, CODE_STYLE_TEXT, COMMIT_DISCIPLINE_TEXT, ROLE_COMMIT_BOUNDARY_TEXT, WORKFLOW_TEXT, CONFIRM_BEFORE_BUILDING_TEXT, SKILL_ROUTING_TEXT, COLLABORATION_MODES_TEXT, WRITING_STYLE_TEXT, BUILTIN_RULES, } from "./sections.js";
+import { ROLE_TEXT, CUSTOM_TOOLS_NOTE, buildPiDocText, buildMcpSectionText, BUILTIN_GUIDELINES, CODE_STYLE_TEXT, COMMIT_DISCIPLINE_TEXT, ROLE_COMMIT_BOUNDARY_TEXT, WORKFLOW_TEXT, CONFIRM_BEFORE_BUILDING_TEXT, SKILL_ROUTING_TEXT, COLLABORATION_MODES_TEXT, WRITING_STYLE_TEXT, BUILTIN_RULES, GUEST_ACTION_BIAS_RULE, ORCA_BROWSER_RULE, } from "./sections.js";
 import { getPolicySection } from "../hpl-effect-policy/bridge.js";
 import { hapilonHome } from "../../config/hapilon-home.js";
 import { getAddedDirs } from "../hpl-add-dir/bridge.js";
@@ -136,14 +136,21 @@ export function buildHapilonInstructions(hapilonMd) {
     const body = hapilonMd.map((f) => xmlEscape(f.content)).join("\n\n").trim();
     return `<hapilon_instructions>\n${body}\n</hapilon_instructions>`;
 }
-export function buildHapilonRules(rules) {
+export function buildHapilonRules(rules, profile = "master", hostApp = "terminal") {
+    // guest 档换 action-bias 正文；Orca 里网页操作改走宿主浏览器，
+    // 用户给终端场景写的 ego-browser 规则不进场
+    const builtin = BUILTIN_RULES.map((rule) => rule.name === "action-bias" && profile === "guest" ? GUEST_ACTION_BIAS_RULE : rule);
+    const hostRules = profile === "guest" && hostApp === "orca" ? [ORCA_BROWSER_RULE] : [];
     // name 属性与正文均转义。内置基线恒在场，同名文件规则跳过：
     // 用户全局层残留旧拷贝时会双注入同一份纪律
+    const dropped = new Set([...builtin, ...hostRules].map((rule) => rule.name));
+    if (profile === "guest" && hostApp === "orca")
+        dropped.add("ego-browser");
     const fileItems = rules
-        .filter((r) => !BUILTIN_RULES.some((b) => b.name === r.name))
+        .filter((r) => !dropped.has(r.name))
         .map((r) => `<rule name="${xmlEscape(r.name)}">\n${xmlEscape(r.content)}\n</rule>`);
     const items = [
-        ...BUILTIN_RULES.map((r) => `<rule name="${xmlEscape(r.name)}">\n${xmlEscape(r.content)}\n</rule>`),
+        ...[...builtin, ...hostRules].map((r) => `<rule name="${xmlEscape(r.name)}">\n${xmlEscape(r.content)}\n</rule>`),
         ...fileItems,
     ].join("\n\n");
     return `<hapilon_rules>\n\n${items}\n\n</hapilon_rules>`;
@@ -256,7 +263,7 @@ function collectHapilonContext(cwd, userHome, globalBase = hapilonHome()) {
  * 两个 builder，保证语义一致。
  */
 export function assembleSystemPrompt(opts) {
-    const { toolSnippets, selectedTools, promptGuidelines, appendSystemPrompt, cwd, contextFiles, skills, hapilonMd, hapilonRules, agentDirPath, runModeText, team, extensionSections, domainGlossary, model, } = opts;
+    const { toolSnippets, selectedTools, promptGuidelines, appendSystemPrompt, cwd, contextFiles, skills, hapilonMd, hapilonRules, agentDirPath, runModeText, team, profile = "master", hostApp = "terminal", extensionSections, domainGlossary, model, } = opts;
     // 统一归一化：undefined = Pi 默认工具集（两个 builder 语义一致）
     const tools = selectedTools ?? DEFAULT_TOOLS;
     const roleSection = buildRoleSection();
@@ -288,10 +295,11 @@ export function assembleSystemPrompt(opts) {
     const workflowSection = buildWorkflowSection(teamSection === "");
     const writingStyleSection = buildWritingStyleSection();
     const skillRoutingSection = buildSkillRoutingSection();
-    const collaborationModesSection = buildCollaborationModesSection();
+    // guest 档不推介 team 与会话互联：两者都没加载，编排由宿主提供
+    const collaborationModesSection = profile === "guest" ? "" : buildCollaborationModesSection();
     const piDocSection = buildPiDocSection();
     const hapilonInstructions = buildHapilonInstructions(hapilonMd);
-    const hapilonRulesSection = buildHapilonRules(hapilonRules);
+    const hapilonRulesSection = buildHapilonRules(hapilonRules, profile, hostApp);
     const domainGlossarySection = buildDomainGlossarySection(domainGlossary);
     const contextFilesSection = buildContextSection(contextFiles);
     const externalDirsSection = buildExternalDirsSection();
