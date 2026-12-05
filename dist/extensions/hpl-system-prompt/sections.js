@@ -258,6 +258,13 @@ export const GUEST_ACTION_BIAS_RULE = {
 不可逆动作仍然先问。
 回合的边界由宿主定：需要别人回答、或等别的 worker 的结果时，按宿主的协议发问或派活后立即结束本回合，等宿主唤醒；不轮询、不守着等，「汇报完」「等人」都是合法的结束。`,
 };
+/** Orca 里把处境说破：模型自报身份时不再把宿主说成 pi harness。 */
+export const ORCA_HOST_CONTEXT_RULE = {
+    name: "orca-host-context",
+    content: `# 当前运行在 Orca 里
+
+你是 hapilon（hapi），现在作为 Orca 的智能体运行，按 guest profile 加载：team 与会话互联没有加载，编排、派活、等待都由 Orca 提供。被问起身份或运行环境时按这个说。`,
+};
 /** Orca 里网页操作走它内置的浏览器，页面在 Orca 的标签页里可见。 */
 export const ORCA_BROWSER_RULE = {
     name: "orca-browser",

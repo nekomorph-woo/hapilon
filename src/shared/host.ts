@@ -2,7 +2,7 @@
  * host.ts — 宿主判别（唯一出处）。
  *
  * 两层判别：
- * - detectHostApp：把 hapi 装在里面的那个应用（orca / herdr / 终端），决定加载档位。
+ * - detectHostApp：把 hapi 装在里面的那个应用（orca / herdr / 终端），决定加载 profile。
  * - resolveHost：/team 的宿主身份。一个已解析的宿主只有三种结果：
  * - tui  ：HERDR_ENV=1 且 HERDR_PANE_ID 非空（herdr 面板内）。
  * - core ：HC_TERMINAL_ID 非空且不在 herdr 面板内（herdr-core 终端里直接跑 hapi）。
@@ -38,13 +38,16 @@ function coreNamespace(env: HostEnv): string | undefined {
 
 export type HostEnv = Readonly<Record<string, string | undefined>>;
 
-/** 把 hapi 装在里面的那个应用；决定加载档位（见 profile.ts）。 */
+/** 把 hapi 装在里面的那个应用；决定加载 profile（见 profile.ts）。 */
 export type HostApp = "orca" | "herdr" | "terminal";
 
 export function detectHostApp(env: HostEnv = process.env): HostApp {
-  // Orca 的结构化聊天带 ORCA_STRUCTURED_SESSION，终端面板带 ORCA_TERMINAL_HANDLE / ORCA_WORKTREE_ID。
-  // 先于 herdr 判：Orca 面板里理论上也可能同时有 HERDR_*，以最外层的容器为准。
-  if (env.ORCA_STRUCTURED_SESSION || env.ORCA_TERMINAL_HANDLE || env.ORCA_WORKTREE_ID) return "orca";
+  // Orca 起的每个子进程都带 ORCA_ 前缀的环境变量：结构化聊天有 ORCA_STRUCTURED_SESSION，
+  // 终端面板有 ORCA_TERMINAL_HANDLE，启动前的版本探测只剩 ORCA_APP_VERSION 这类通用变量。
+  // 按前缀认才不漏探测；先于 herdr 判，以最外层的容器为准。
+  for (const key of Object.keys(env)) {
+    if (key.startsWith("ORCA_")) return "orca";
+  }
   if (env.HERDR_ENV === "1") return "herdr";
   return "terminal";
 }

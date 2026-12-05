@@ -9,10 +9,12 @@ describe("detectHostApp", () => {
     it("herdr 面板靠 HERDR_ENV=1 认出", () => {
         assert.equal(detectHostApp({ HERDR_ENV: "1", HERDR_PANE_ID: "0.1" }), "herdr");
     });
-    it("Orca 结构化聊天与终端面板都认成 orca", () => {
+    it("Orca 结构化聊天、终端面板、版本探测都认成 orca", () => {
         assert.equal(detectHostApp({ ORCA_STRUCTURED_SESSION: "1" }), "orca");
         assert.equal(detectHostApp({ ORCA_TERMINAL_HANDLE: "t12" }), "orca");
         assert.equal(detectHostApp({ ORCA_WORKTREE_ID: "w3" }), "orca");
+        // 启动前的版本探测只带 Orca 进程的通用变量
+        assert.equal(detectHostApp({ ORCA_APP_VERSION: "1.4.290", ORCA_USER_DATA_PATH: "/x" }), "orca");
     });
     it("Orca 与 herdr 痕迹同时在时以最外层容器 Orca 为准", () => {
         assert.equal(detectHostApp({ ORCA_TERMINAL_HANDLE: "t12", HERDR_ENV: "1" }), "orca");

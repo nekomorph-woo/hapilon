@@ -39,6 +39,7 @@ import {
   BUILTIN_RULES,
   GUEST_ACTION_BIAS_RULE,
   ORCA_BROWSER_RULE,
+  ORCA_HOST_CONTEXT_RULE,
 } from "./sections.js";
 import { getPolicySection } from "../hpl-effect-policy/bridge.js";
 import { hapilonHome } from "../../config/hapilon-home.js";
@@ -239,7 +240,7 @@ export function buildHapilonRules(
   const builtin = BUILTIN_RULES.map((rule) =>
     rule.name === "action-bias" && profile === "guest" ? GUEST_ACTION_BIAS_RULE : rule,
   );
-  const hostRules = profile === "guest" && hostApp === "orca" ? [ORCA_BROWSER_RULE] : [];
+  const hostRules = profile === "guest" && hostApp === "orca" ? [ORCA_HOST_CONTEXT_RULE, ORCA_BROWSER_RULE] : [];
   // name 属性与正文均转义。内置基线恒在场，同名文件规则跳过：
   // 用户全局层残留旧拷贝时会双注入同一份纪律
   const dropped = new Set([...builtin, ...hostRules].map((rule) => rule.name));
