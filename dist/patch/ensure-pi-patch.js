@@ -1098,13 +1098,14 @@ export function ensurePiPatch(options = {}) {
 }
 /**
  * 仅在有问题时打警告（成功静默）——启动链与 postinstall 共用。
- * 警告不改退出码：锚点失配只跳过该条规则，其余补丁与应用不受影响。
+ * 警告不改退出码：锚点失配时整个补丁都不落盘（见 ensurePiPatch），hapi 照常启动但没有补丁。
+ * 失配项全部列出：截断会让人以为只有前几条要改，改完再跑才发现还有。
  */
 export function warnIfPiPatchStale(result) {
     if (result.kind === "stale") {
         console.warn("⚠ pi 或插件已变更，hapilon 补丁（中段 slash/状态行追加/后台任务 shell 等）未应用"
             + "；请更新 src/patch/ensure-pi-patch.ts 的锚点");
-        for (const problem of result.problems.slice(0, 3))
+        for (const problem of result.problems)
             console.warn(`   · ${problem}`);
     }
     else if (result.kind === "unwritable") {
