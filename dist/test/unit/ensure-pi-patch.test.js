@@ -7,6 +7,7 @@ import { test } from "node:test";
 import { ensurePiPatch, PATCH_RULES } from "../../patch/ensure-pi-patch.js";
 const PI_MAIN_PACKAGE = "@earendil-works/pi-coding-agent";
 const BILLION_CONTEXT_PACKAGE = "billion-context-pi";
+const SUBAGENTS_PACKAGE = "@tintinweb/pi-subagents";
 /** 从本测试文件位置向上找 hapilon 依赖树里的某个包（与补丁模块的解析规则一致） */
 function findRepoPackageDir(pkg) {
     let dir = dirname(fileURLToPath(import.meta.url));
@@ -83,6 +84,14 @@ test("ensurePiPatch：对本仓库安装的 pi / billion-context 0.1.83 定位�
     assert.ok(stateIdx !== -1 && decideIdx !== -1 && stateIdx < decideIdx, "无展示戳局部 state 必须构造在 decideNudge 之前");
     assert.ok(bc.includes("state: hapiNudgeState,"), "decideNudge 必须使用无展示戳的局部 state");
     assert.ok(!bc.includes("io.state.nudge.lastNudgeShownTokens = 0;") && !bc.includes("io.state.nudge.lastShownByTier = {};"), "不得直接改写 io.state.nudge（上游为不可变风格）");
+    // pi-subagents 0.26.3：项目级路径与给模型看的文案都归 .hapilon；旧版全局目录的兼容读保留
+    const subagentsDir = findRepoPackageDir(SUBAGENTS_PACKAGE);
+    const customAgents = readFileSync(join(subagentsDir, "dist/custom-agents.js"), "utf8");
+    assert.ok(customAgents.includes('join(cwd, ".hapilon"'), "项目级 agents 目录应迁移");
+    const workflowSkill = readFileSync(join(subagentsDir, "skills/workflow-authoring/SKILL.md"), "utf8");
+    assert.ok(workflowSkill.includes(".hapilon/workflows/<name>.js") && !workflowSkill.includes(".pi/workflows"), "内联进工具描述的 workflow 保存位置应迁移");
+    const skillLoader = readFileSync(join(subagentsDir, "dist/skill-loader.js"), "utf8");
+    assert.ok(skillLoader.includes('join(homedir(), ".pi", "skills")'), "~/.pi/skills 旧版全局目录的兼容读保留");
 });
 test("ensurePiPatch（fixture）：两条 billion-context 规则命中、温和措辞精确、局部 state 先于 decideNudge、双 marker 落盘", (t) => {
     const fx = buildFixture();

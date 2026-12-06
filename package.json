@@ -1,6 +1,6 @@
 {
   "name": "hapilon",
-  "version": "0.21.146",
+  "version": "0.21.147",
   "description": "HAPi",
   "private": true,
   "type": "module",
@@ -37,7 +37,7 @@
     "@ff-labs/pi-fff": "^0.11.0",
     "@narumitw/pi-btw": "^0.65.0",
     "@nklisch/pi-background-tasks": "0.1.8",
-    "@tintinweb/pi-subagents": "^0.22.0",
+    "@tintinweb/pi-subagents": "^0.26.3",
     "@tintinweb/pi-tasks": "^0.9.1",
     "@zenspc/pi-pstack": "^0.11.0",
     "@zhushanwen/pi-ask-user": "^7.4.13",

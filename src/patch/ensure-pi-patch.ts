@@ -893,12 +893,16 @@ export const PATCH_RULES: readonly PatchRule[] = [
     occurrences: 1,
     marker: HAPI_PROJECT_DIR_MARKER,
   },
-  // 文案里的项目路径要跟代码一致，否则模型照着 .pi/ 建文件、警告指向不存在的配置
-  projectDirTextRule(SUBAGENTS_PACKAGE, "dist/index.js", ".pi/agents", 7),
+  // 文案里的项目路径要跟代码一致，否则模型照着 .pi/ 建文件、警告指向不存在的配置。
+  // workflow-authoring 技能正文默认内联进 SubagentWorkflow 的工具描述，保存位置也在里面说。
+  projectDirTextRule(SUBAGENTS_PACKAGE, "dist/index.js", ".pi/agents", 3),
   projectDirTextRule(SUBAGENTS_PACKAGE, "dist/index.js", ".pi/workflows", 1),
-  projectDirTextRule(SUBAGENTS_PACKAGE, "dist/index.js", ".pi/subagents.json", 2),
+  projectDirTextRule(SUBAGENTS_PACKAGE, "dist/index.js", ".pi/subagents.json", 3),
+  projectDirTextRule(SUBAGENTS_PACKAGE, "dist/index.js", ".pi/settings.json", 1),
+  projectDirTextRule(SUBAGENTS_PACKAGE, "dist/index.js", ".pi/agent-tool-description.md", 1),
   projectDirTextRule(SUBAGENTS_PACKAGE, "dist/workflow/collisions.js", ".pi/subagents.json", 1),
-  projectDirTextRule(SUBAGENTS_PACKAGE, "dist/workflow/tool-description.js", ".pi/workflows", 1),
+  projectDirTextRule(SUBAGENTS_PACKAGE, "skills/workflow-authoring/SKILL.md", ".pi/workflows", 1),
+  projectDirTextRule(SUBAGENTS_PACKAGE, "dist/ui/agents-menu.js", "Project (.pi/agents/)", 3),
   projectDirTextRule(SUBAGENTS_PACKAGE, "dist/skill-loader.js", "not found in .pi/skills/", 1),
 
   // ── pi-browser-use：默认浏览器 profile 写死 ~/.pi/browser-profile，除 settings 的
