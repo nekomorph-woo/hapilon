@@ -49,6 +49,8 @@ const HAPI_PONYTAIL_GLYPH_MARKER = "hapiPonytailGlyph";
 const HAPI_PONYTAIL_WORKFLOW_MARKER = "hapiPonytailWorkflow";
 /** ponytail 注释规则向项目 code style 让位（项目规则优先）的 marker */
 const HAPI_PONYTAIL_COMMENTS_MARKER = "hapiPonytailComments";
+/** ponytail 收尾句不再要求申报「跳过了什么」（申报替代验证的漏洞）的 marker */
+const HAPI_PONYTAIL_CLOSING_MARKER = "hapiPonytailClosing";
 /** ponytail 包名（hapilon 自身的依赖） */
 const PONYTAIL_PACKAGE = "@dietrichgebert/ponytail";
 /** 压缩内核包名（hapilon 自身的依赖） */
@@ -380,6 +382,17 @@ export const PATCH_RULES = [
         replace: 'A vague request ("build me X") is real ambiguity: reply with a two-to-three-line plan (what to do, where, what you will not touch) and wait for approval before changing anything. <!-- hapilon: hapiPonytailWorkflow -->',
         occurrences: 1,
         marker: HAPI_PONYTAIL_WORKFLOW_MARKER,
+    },
+    // ── ponytail 收尾句：上游要求每条回复申报「跳过/没查的项」，模型会把没验证的项归到
+    //    「跳过」申报后合法收尾。改成只报风险，能跑的检查不许当跳过。
+    {
+        base: "hapilon",
+        package: PONYTAIL_PACKAGE,
+        file: "skills/ponytail/SKILL.md",
+        find: "End your reply with one or two lines: what you skipped or did not check, and any risk the user must know.",
+        replace: "End your reply with one or two lines: any risk the user must know. A check you could have run is not a skip — run it, or say what blocked you. <!-- hapilon: hapiPonytailClosing -->",
+        occurrences: 1,
+        marker: HAPI_PONYTAIL_CLOSING_MARKER,
     },
     // ── ponytail 注释规则收敛：与 hapilon code_style 重复定义（改一处忘一处会漂移），
     //    改为项目规则优先的让位声明，code_style 保持单一来源。

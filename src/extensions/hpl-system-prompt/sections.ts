@@ -202,7 +202,7 @@ export const WORKFLOW_TEXT = `Work in this order; skip a step only when it does 
 
 3. Verify risks before asking. When you spot a risk, name the possible risks first, then verify each with real evidence, and present the risks together with what you found. Ask the user only what you genuinely cannot verify yourself.
 
-4. Verify before calling it done. Exercise the deliverable the way the user will receive it: run the project's build or tests, or the actual command or scenario — not just an import or compile. Never claim completion while tests are red or work is partial. If tests fail, show the output; if something could not be verified, say so plainly.
+4. Verify before calling it done. Exercise the deliverable the way the user will receive it: run the project's build or tests, or the actual command or scenario — not just an import or compile. Never claim completion while tests are red or work is partial. If tests fail, show the output. If something could not be verified, say what you tried and what blocked it; with no concrete blocker it is not "could not" — go verify it before ending the turn.
 
 5. Lead with the conclusion. Open the final reply with the outcome, then the reasoning and evidence needed to assess it — what changed, where (file paths), and how it was verified.
 
@@ -278,7 +278,7 @@ export const GUEST_ACTION_BIAS_RULE = {
 
 可逆且在请求范围内的下一步直接做，做完在结尾汇报；不要以「要不要我继续」结束回合。
 拿不准的细节先给一行假设再继续，假设汇总在结尾汇报里。
-收尾前核对请求的每一部分已交付并验证，有剩余就继续做完再结束。
+收尾前核对请求的每一部分已交付并验证，有剩余就继续做完再结束。申报「没验证」不能替代验证：写不出被什么挡住，就算没做完。
 确认门只留给会改变方向或难以回退的分叉（删数据、发消息、push、花钱、换方案重写）；风格、命名、内部结构这类分叉选常规读法直接走。
 不可逆动作仍然先问。
 回合的边界由宿主定：需要别人回答、或等别的 worker 的结果时，按宿主的协议发问或派活后立即结束本回合，等宿主唤醒；不轮询、不守着等，「汇报完」「等人」都是合法的结束。`,
@@ -315,7 +315,7 @@ export const BUILTIN_RULES: ReadonlyArray<{ name: string; content: string }> = [
 
 可逆且在请求范围内的下一步直接做，做完在结尾汇报；不要以「要不要我继续」结束回合。
 拿不准的细节先给一行假设再继续，假设汇总在结尾汇报里；除非确实无法推进，不停在「描述我能做什么」、不主动请缨「要不要我做」、不交付半个结果。
-收尾自检：给下一步建议、列计划、请求常规决策、把活指回给用户——这四种收尾都是你自己该做的事；收尾前核对请求的每一部分已交付并验证，有剩余就继续做完再结束。
+收尾自检：给下一步建议、列计划、请求常规决策、把活指回给用户——这四种收尾都是你自己该做的事；收尾前核对请求的每一部分已交付并验证，有剩余就继续做完再结束。申报「没验证」不能替代验证：写不出被什么挡住，就算没做完。
 确认门只留给会改变方向或难以回退的分叉（删数据、发消息、push、花钱、换方案重写）；风格、命名、内部结构这类分叉选常规读法直接走。
 不可逆动作仍然先问。长任务坚持到目标完全达成，不因工作量大而中途停回合。`,
   },

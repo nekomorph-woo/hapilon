@@ -229,6 +229,7 @@ describe("buildWorkflowSection", () => {
     assert.ok(WORKFLOW_TEXT.includes("Never suppress the symptom"), "禁止修症不修因");
     assert.ok(WORKFLOW_TEXT.includes("what you genuinely cannot verify"), "核实不到才问（#71）");
     assert.ok(WORKFLOW_TEXT.includes("while tests are red"), "红测试不报完成");
+    assert.ok(WORKFLOW_TEXT.includes("say what you tried and what blocked it"), "没验证要写清被什么挡住，没有阻塞就不算不能验证");
     assert.ok(WORKFLOW_TEXT.length > 800 && WORKFLOW_TEXT.length < 2200, "体量在预算内（~2KB）");
   });
 });
@@ -525,10 +526,12 @@ describe("buildHapilonRules", () => {
     const ego = { name: "ego-browser", content: "默认用 ego-browser" };
     const guest = buildHapilonRules([ego], "guest", "orca");
     assert.ok(guest.includes('name="orca-browser"'));
+    assert.ok(guest.includes("申报「没验证」不能替代验证"), "guest 的行动偏置也要堵申报替代验证");
     assert.ok(guest.includes('name="orca-host-context"'), "模型要知道自己在 Orca 里、是 guest profile");
     assert.ok(!guest.includes("默认用 ego-browser"), "终端场景的 ego 规则不进场");
     const forcedMaster = buildHapilonRules([ego], "master", "orca");
     assert.ok(forcedMaster.includes("默认用 ego-browser"), "显式 master 是逃生口");
+    assert.ok(forcedMaster.includes("申报「没验证」不能替代验证"), "master 的行动偏置同样堵");
     assert.ok(!forcedMaster.includes('name="orca-browser"'));
     assert.ok(!forcedMaster.includes('name="orca-host-context"'), "master 不是 guest，不注入这段");
     const guestTerminal = buildHapilonRules([ego], "guest", "terminal");
