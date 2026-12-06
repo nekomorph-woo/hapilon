@@ -104,8 +104,9 @@ function isHapilonThemesPath(entry: string): boolean {
  * - tuiMode: "regular"——pi 1.4 起默认全屏，但 hapi 的浮动面板/折叠等鼠标功能
  *   在全屏下退避，种子保持升级前的 regular 体验。
  * - pi-computer-use: confirmAppLaunch false（启动应用风险低、弹得最频繁，高危操作确认
- *   保留）+ toolProfile "none"（补丁 __hapiCuDefer 认这个值：所有 computer_use 工具
- *   都走 tool_search 按需加载，不进系统提示）。
+ *   保留）+ toolProfile "lazy"（上游 0.1.46 起的取值：所有 computer_use 工具都走 deferred，
+ *   经 tool_search 按需加载，不进系统提示）+ sessionIdleTimeoutSeconds 1800（上游默认
+ *   300 秒，模型长思考的间隙会把驱动端会话等过期；过期后上游会给续期指引，这里只把过期推远）。
  */
 const seedPiSettingsEffect = (agentDir: string): Effect.Effect<void, ConfigWriteError> => Effect.gen(function* () {
   const path = join(agentDir, "settings.json");
@@ -131,7 +132,9 @@ const seedPiSettingsEffect = (agentDir: string): Effect.Effect<void, ConfigWrite
       ? { ...(settings["pi-computer-use"] as Record<string, unknown>) }
       : {};
   if (computerUse.confirmAppLaunch === undefined) computerUse.confirmAppLaunch = false;
-  if (computerUse.toolProfile === undefined) computerUse.toolProfile = "none";
+  // "none" 是 hapi 旧补丁自己认的值，上游 0.1.46 只认 core / full / lazy
+  if (computerUse.toolProfile === undefined || computerUse.toolProfile === "none") computerUse.toolProfile = "lazy";
+  if (computerUse.sessionIdleTimeoutSeconds === undefined) computerUse.sessionIdleTimeoutSeconds = 1800;
   if (JSON.stringify(computerUse) !== JSON.stringify(settings["pi-computer-use"])) {
     seeds.push(["pi-computer-use", computerUse]);
   }

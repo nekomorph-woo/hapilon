@@ -1,6 +1,6 @@
 {
   "name": "hapilon",
-  "version": "0.21.145",
+  "version": "0.21.146",
   "description": "HAPi",
   "private": true,
   "type": "module",
@@ -27,8 +27,8 @@
     "node": ">=22.19.0"
   },
   "dependencies": {
-    "@amaster.ai/pi-browser-use": "^0.1.31",
-    "@amaster.ai/pi-computer-use": "^0.1.31",
+    "@amaster.ai/pi-browser-use": "^0.1.46",
+    "@amaster.ai/pi-computer-use": "^0.1.46",
     "@anthropic-ai/sandbox-runtime": "^0.0.83",
     "@dietrichgebert/ponytail": "^5.3.3",
     "@earendil-works/pi-ai": "1.8.0",
