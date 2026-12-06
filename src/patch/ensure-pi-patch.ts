@@ -62,10 +62,6 @@ const HAPI_ACP_PROJECT_DIR_MARKER = "hapiAcpProjectDir";
 const HAPI_SHARED_TASKS_DIR_MARKER = "hapiSharedTasksDir";
 /** pi-browser-use 默认浏览器 profile 落 agent 目录的 marker */
 const HAPI_BROWSER_PROFILE_MARKER = "hapiBrowserProfile";
-/** pi-goal-x 逻辑路径前缀迁到 .hapilon/goals 后仍接受旧 .pi/goals 前缀的 marker */
-const HAPI_GOALX_LEGACY_PATH_MARKER = "hapiGoalxLegacyPath";
-/** pi-goal-x 读入 goal 文件时把旧 .pi/goals 前缀换成当前前缀的 marker */
-const HAPI_GOALX_NORMALIZE_LEGACY_PATH_MARKER = "hapiGoalxNormalizeLegacyPath";
 /** pi-tasks 扩展包名（hapilon 自身的依赖） */
 const TASKS_PACKAGE = "@tintinweb/pi-tasks";
 /** pi-browser-use 扩展包名（hapilon 自身的依赖） */
@@ -914,44 +910,10 @@ export const PATCH_RULES: readonly PatchRule[] = [
   //    走。逻辑路径会显示给人和模型（归档通知、/goal 状态、get_goal 的 Path），也会写进 goal 文件、
   //    ledger、lock、备份目录，所以常量、校验、文案全部一起改，显示的路径才与磁盘一致；只改根目录
   //    不改前缀时，通知里会出现磁盘上不存在的 .pi/goals/…。goal-root / goal-focus 里对「默认根」的
-  //    比较要一并改，否则默认池被当成外部存储。旧版写下的 .pi/goals 前缀读入时换成新前缀（已归档的 goal
-  //    不会再写入，不换会一直显示磁盘上没有的路径），goalStoragePath 也继续接受旧前缀，旧 goal 文件不用迁移。
+  //    比较要一并改，否则默认池被当成外部存储。旧版 .pi/goals 下的 goal 不做兼容，不再被识别。
   //    全局设置文件经 PI_CODING_AGENT_DIR 定位，hapi 启动时已设，不用改。
-  projectDirTextRule(GOALX_PACKAGE, "extensions/storage/goal-root.ts", 'path.resolve(ctx.cwd, ".pi/goals")', 5),
-  {
-    base: "hapilon",
-    package: GOALX_PACKAGE,
-    file: "extensions/storage/goal-root.ts",
-    find: [
-      '\tif (relative !== ".pi/goals" && !relative.startsWith(".pi/goals/")) throw new Error(`Invalid goal storage path: ${logical}`);',
-      "\tconst root = goalStorageRoot(ctx);",
-      '\tconst result = path.resolve(root, relative.slice(".pi/goals".length + 1));',
-    ].join("\n"),
-    replace: [
-      '\tconst base = relative === ".pi/goals" || relative.startsWith(".pi/goals/") ? ".pi/goals" : ".hapilon/goals" /*hapilon: hapiGoalxLegacyPath*/;',
-      '\tif (relative !== base && !relative.startsWith(`${base}/`)) throw new Error(`Invalid goal storage path: ${logical}`);',
-      "\tconst root = goalStorageRoot(ctx);",
-      "\tconst result = path.resolve(root, relative.slice(base.length + 1));",
-    ].join("\n"),
-    occurrences: 1,
-    marker: HAPI_GOALX_LEGACY_PATH_MARKER,
-  },
+  projectDirTextRule(GOALX_PACKAGE, "extensions/storage/goal-root.ts", ".pi/goals", 8),
   projectDirTextRule(GOALX_PACKAGE, "extensions/storage/goal-paths.ts", ".pi/goals", 2),
-  {
-    base: "hapilon",
-    package: GOALX_PACKAGE,
-    file: "extensions/goal-record.ts",
-    find: [
-      "\t\tactivePath: typeof raw.activePath === \"string\" ? raw.activePath : undefined,",
-      "\t\tarchivedPath: typeof raw.archivedPath === \"string\" ? raw.archivedPath : undefined,",
-    ].join("\n"),
-    replace: [
-      "\t\tactivePath: typeof raw.activePath === \"string\" ? raw.activePath.replace(/^\\.pi\\/goals(?=\\/|$)/, \".hapilon/goals\") : undefined /*hapilon: hapiGoalxNormalizeLegacyPath*/,",
-      "\t\tarchivedPath: typeof raw.archivedPath === \"string\" ? raw.archivedPath.replace(/^\\.pi\\/goals(?=\\/|$)/, \".hapilon/goals\") : undefined,",
-    ].join("\n"),
-    occurrences: 1,
-    marker: HAPI_GOALX_NORMALIZE_LEGACY_PATH_MARKER,
-  },
   projectDirTextRule(GOALX_PACKAGE, "extensions/goal-ledger.ts", ".pi/goals", 3),
   projectDirTextRule(GOALX_PACKAGE, "extensions/storage/goal-lock.ts", ".pi/goals", 2),
   projectDirTextRule(GOALX_PACKAGE, "extensions/storage/goal-pool-snapshot.ts", ".pi/goals", 1),

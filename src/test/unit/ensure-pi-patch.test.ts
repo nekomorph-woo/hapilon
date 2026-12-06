@@ -114,7 +114,7 @@ test("ensurePiPatch：对本仓库安装的 pi / billion-context 0.1.83 定位�
   );
   const skillLoader = readFileSync(join(subagentsDir, "dist/skill-loader.js"), "utf8");
   assert.ok(skillLoader.includes('join(homedir(), ".pi", "skills")'), "~/.pi/skills 旧版全局目录的兼容读保留");
-  // pi-goal-x 0.35.6：默认池根目录与逻辑路径前缀一起迁走，显示的路径才与磁盘一致；旧前缀仍要能解析
+  // pi-goal-x 0.35.6：默认池根目录与逻辑路径前缀一起迁走，显示的路径才与磁盘一致；旧前缀不再识别
   const goalxDir = findRepoPackageDir(GOALX_PACKAGE);
   const goalRoot = readFileSync(join(goalxDir, "extensions/storage/goal-root.ts"), "utf8");
   assert.equal(goalRoot.split('path.resolve(ctx.cwd, ".hapilon/goals")').length - 1, 5, "goal 池默认根与四处比较应一起迁移");
@@ -131,21 +131,8 @@ test("ensurePiPatch：对本仓库安装的 pi / billion-context 0.1.83 定位�
   const { goalStoragePath } = await import(pathToFileURL(join(goalxCopy, "extensions/storage/goal-root.ts")).href);
   const ctx = { cwd: "/tmp/goalx-probe" };
   assert.equal(goalStoragePath(ctx, ".hapilon/goals/archived/a.md"), join(ctx.cwd, ".hapilon/goals/archived/a.md"));
-  assert.equal(goalStoragePath(ctx, ".pi/goals/active_goal_old.md"), join(ctx.cwd, ".hapilon/goals/active_goal_old.md"), "旧前缀照常解析");
+  assert.throws(() => goalStoragePath(ctx, ".pi/goals/active_goal_old.md"), /Invalid goal storage path/, "旧版 .pi/goals 下的 goal 不做兼容");
   assert.throws(() => goalStoragePath(ctx, ".pi/other/x.md"), /Invalid goal storage path/);
-
-  // 已归档的 goal 不会再被写入：读入时旧前缀就要换掉，/goal 状态、仪表盘里的路径才指向磁盘上的文件
-  const { normalizeGoalRecord } = await import(pathToFileURL(join(goalxCopy, "extensions/goal-record.ts")).href);
-  const legacy = normalizeGoalRecord({
-    id: "old",
-    objective: "旧 goal",
-    status: "complete",
-    activePath: ".pi/goals/active_goal_1_old.md",
-    archivedPath: ".pi/goals/archived/goal_2_old.md",
-  });
-  assert.equal(legacy?.activePath, ".hapilon/goals/active_goal_1_old.md", "读入时旧前缀换成新前缀");
-  assert.equal(legacy?.archivedPath, ".hapilon/goals/archived/goal_2_old.md");
-  assert.equal(normalizeGoalRecord({ id: "new", objective: "新 goal", activePath: ".pi/other/a.md" })?.activePath, ".pi/other/a.md", "goal 目录以外的路径原样保留");
 });
 
 test("ensurePiPatch（fixture）：两条 billion-context 规则命中、温和措辞精确、局部 state 先于 decideNudge、双 marker 落盘", (t) => {
