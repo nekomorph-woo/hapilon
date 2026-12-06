@@ -1,6 +1,6 @@
 {
   "name": "hapilon",
-  "version": "0.21.147",
+  "version": "0.21.148",
   "description": "HAPi",
   "private": true,
   "type": "module",
@@ -43,7 +43,7 @@
     "@zhushanwen/pi-ask-user": "^7.4.13",
     "billion-context-pi": "^0.1.83",
     "effect": "^3.22.6",
-    "pi-goal-x": "^0.34.1",
+    "pi-goal-x": "^0.35.6",
     "pi-web-access": "^0.48.0",
     "typescript": "5.9.3",
     "undici": "^8.14.1"

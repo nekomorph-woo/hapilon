@@ -9,6 +9,7 @@ import { ensurePiPatch, PATCH_RULES } from "../../patch/ensure-pi-patch.js";
 const PI_MAIN_PACKAGE = "@earendil-works/pi-coding-agent";
 const BILLION_CONTEXT_PACKAGE = "billion-context-pi";
 const SUBAGENTS_PACKAGE = "@tintinweb/pi-subagents";
+const GOALX_PACKAGE = "pi-goal-x";
 
 /** 从本测试文件位置向上找 hapilon 依赖树里的某个包（与补丁模块的解析规则一致） */
 function findRepoPackageDir(pkg: string): string {
@@ -113,6 +114,13 @@ test("ensurePiPatch：对本仓库安装的 pi / billion-context 0.1.83 定位�
   );
   const skillLoader = readFileSync(join(subagentsDir, "dist/skill-loader.js"), "utf8");
   assert.ok(skillLoader.includes('join(homedir(), ".pi", "skills")'), "~/.pi/skills 旧版全局目录的兼容读保留");
+  // pi-goal-x 0.35.6：默认池根目录迁走，对「默认根」的比较一致；逻辑路径常量是数据格式，不动
+  const goalxDir = findRepoPackageDir(GOALX_PACKAGE);
+  const goalRoot = readFileSync(join(goalxDir, "extensions/storage/goal-root.ts"), "utf8");
+  assert.equal(goalRoot.split('path.resolve(ctx.cwd, ".hapilon/goals")').length - 1, 5, "goal 池默认根与四处比较应一起迁移");
+  assert.ok(!goalRoot.includes('path.resolve(ctx.cwd, ".pi/goals")'), "默认根不应残留 .pi");
+  const goalPaths = readFileSync(join(goalxDir, "extensions/storage/goal-paths.ts"), "utf8");
+  assert.ok(goalPaths.includes('GOALS_DIR = ".pi/goals"'), "写进已保存 goal 文件的逻辑路径常量保持不动");
 });
 
 test("ensurePiPatch（fixture）：两条 billion-context 规则命中、温和措辞精确、局部 state 先于 decideNudge、双 marker 落盘", (t) => {

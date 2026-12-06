@@ -32,6 +32,7 @@ const HAPI_BG_ELAPSED_MARKER = "hapiBgElapsed";
 const BACKGROUND_TASKS_PACKAGE = "@nklisch/pi-background-tasks";
 /** subagent 扩展包名（hapilon 自身的依赖，不在 pi 包树里） */
 const SUBAGENTS_PACKAGE = "@tintinweb/pi-subagents";
+const GOALX_PACKAGE = "pi-goal-x";
 /** pi-subagents 项目配置目录迁移（.pi → .hapilon）的 marker */
 const HAPI_SUBAGENTS_DIR_MARKER = "hapiSubagentsDir";
 /** 隐藏 pi 内置 /compact（补全与命令表，压缩权移交 billion-context）的 marker */
@@ -904,6 +905,27 @@ export const PATCH_RULES: readonly PatchRule[] = [
   projectDirTextRule(SUBAGENTS_PACKAGE, "skills/workflow-authoring/SKILL.md", ".pi/workflows", 1),
   projectDirTextRule(SUBAGENTS_PACKAGE, "dist/ui/agents-menu.js", "Project (.pi/agents/)", 3),
   projectDirTextRule(SUBAGENTS_PACKAGE, "dist/skill-loader.js", "not found in .pi/skills/", 1),
+
+  // ── pi-goal-x：goal 池默认根目录 <cwd>/.pi/goals 跟着内核项目目录走。goal-root / goal-focus 里
+  //    对「默认根」的比较要一并改，否则默认池被当成外部存储。以 .pi/goals 开头的「逻辑路径」常量
+  //    会写进已保存的 goal 文件，是数据格式，不动。全局设置文件经 PI_CODING_AGENT_DIR 定位，
+  //    hapi 启动时已设，不用改。
+  projectDirTextRule(GOALX_PACKAGE, "extensions/storage/goal-root.ts", 'path.resolve(ctx.cwd, ".pi/goals")', 5),
+  projectDirTextRule(GOALX_PACKAGE, "extensions/goal-focus.ts", ".pi/goals", 2),
+  // 给用户和模型看的路径文案
+  projectDirTextRule(GOALX_PACKAGE, "extensions/goal-commands.ts", ".pi/goals", 2),
+  projectDirTextRule(GOALX_PACKAGE, "extensions/goal-core-tools.ts", ".pi/goals", 1),
+  projectDirTextRule(GOALX_PACKAGE, "extensions/settings/resolve.ts", ".pi/goals", 1),
+  projectDirTextRule(GOALX_PACKAGE, "extensions/prompts/goal-prompts.ts", ".pi/pi-goal-x-settings.json", 1),
+  {
+    base: "hapilon",
+    package: GOALX_PACKAGE,
+    file: "extensions/settings/files.ts",
+    find: 'path.join(cwd, ".pi", "pi-goal-x-settings.json")',
+    replace: 'path.join(cwd, ".hapilon" /*hapilon: hapiProjectDir*/, "pi-goal-x-settings.json")',
+    occurrences: 1,
+    marker: HAPI_PROJECT_DIR_MARKER,
+  },
 
   // ── pi-browser-use：默认浏览器 profile 写死 ~/.pi/browser-profile，除 settings 的
   //    userDataDir 外没有开关；改落 agent 目录。上游若读 PI_CODING_AGENT_DIR，删掉这条。
