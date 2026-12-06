@@ -277,6 +277,13 @@ describe("hpl-safety-gate", () => {
         it("ssh user@host → confirm", () => {
             assert.strictEqual(classifyCommand("ssh admin@prod-server.com"), "confirm");
         });
+        it("ssh 带选项、无用户名 → confirm；本机查询不算", () => {
+            assert.strictEqual(classifyCommand("ssh -o BatchMode=yes -o ConnectTimeout=3 203.0.113.1 true"), "confirm");
+            assert.strictEqual(classifyCommand("ssh -p 2222 prod-server"), "confirm");
+            assert.strictEqual(classifyCommand("ssh -V"), "allow");
+            assert.strictEqual(classifyCommand("ssh --help"), "allow");
+            assert.strictEqual(classifyCommand("ssh-keygen -t ed25519"), "allow");
+        });
         it("rsync --delete → confirm", () => {
             assert.strictEqual(classifyCommand("rsync -avz --delete ./src/ user@host:/var/www/"), "confirm");
         });

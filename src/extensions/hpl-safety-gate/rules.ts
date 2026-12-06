@@ -193,7 +193,8 @@ export const CONFIRM_PATTERNS: SafetyRule[] = [
 
   // ── 网络/远程 ──
   {
-    test: (c) => /\bssh\s+\w+@\S+/.test(c),
+    // 选项可插在主机前（ssh -o BatchMode=yes -p 2222 host）；-V/-Q/--help 是本机查询，不连远程。
+    test: (c) => /\bssh\s+(?!(?:-[VQ]\b|--help\b))(?:(?:--?[\w-]+)(?:[ =]\S+)?\s+)*\S+/.test(c),
     label: "SSH 远程连接",
   },
   {
