@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { test } from "node:test";
 import { ensurePiPatch, PATCH_RULES } from "../../patch/ensure-pi-patch.js";
 const PI_MAIN_PACKAGE = "@earendil-works/pi-coding-agent";
@@ -67,7 +67,7 @@ function buildFixture(bcContent) {
  * 强制升级的一方来更新 src/patch/ensure-pi-patch.ts 的锚点。
  * 首跑会把补丁真正写入安装包（与启动链同路径），二跑断言幂等。
  */
-test("ensurePiPatch：对本仓库安装的 pi / billion-context 0.1.83 定位成功且锚点不失配，且幂等", () => {
+test("ensurePiPatch：对本仓库安装的 pi / billion-context 0.1.83 定位成功且锚点不失配，且幂等", async (t) => {
     const first = ensurePiPatch();
     assert.notEqual(first.kind, "pi-not-found", "应当能定位到 node_modules/@earendil-works/pi-coding-agent");
     assert.notEqual(first.kind, "stale", JSON.stringify(first, null, 2));
@@ -93,13 +93,22 @@ test("ensurePiPatch：对本仓库安装的 pi / billion-context 0.1.83 定位�
     assert.ok(workflowSkill.includes(".hapilon/workflows/<name>.js") && !workflowSkill.includes(".pi/workflows"), "内联进工具描述的 workflow 保存位置应迁移");
     const skillLoader = readFileSync(join(subagentsDir, "dist/skill-loader.js"), "utf8");
     assert.ok(skillLoader.includes('join(homedir(), ".pi", "skills")'), "~/.pi/skills 旧版全局目录的兼容读保留");
-    // pi-goal-x 0.35.6：默认池根目录迁走，对「默认根」的比较一致；逻辑路径常量是数据格式，不动
+    // pi-goal-x 0.35.6：默认池根目录与逻辑路径前缀一起迁走，显示的路径才与磁盘一致；旧前缀仍要能解析
     const goalxDir = findRepoPackageDir(GOALX_PACKAGE);
     const goalRoot = readFileSync(join(goalxDir, "extensions/storage/goal-root.ts"), "utf8");
     assert.equal(goalRoot.split('path.resolve(ctx.cwd, ".hapilon/goals")').length - 1, 5, "goal 池默认根与四处比较应一起迁移");
     assert.ok(!goalRoot.includes('path.resolve(ctx.cwd, ".pi/goals")'), "默认根不应残留 .pi");
     const goalPaths = readFileSync(join(goalxDir, "extensions/storage/goal-paths.ts"), "utf8");
-    assert.ok(goalPaths.includes('GOALS_DIR = ".pi/goals"'), "写进已保存 goal 文件的逻辑路径常量保持不动");
+    assert.ok(goalPaths.includes('GOALS_DIR = ".hapilon/goals"') && goalPaths.includes('ARCHIVED_GOALS_DIR = ".hapilon/goals/archived"'), "写进 goal 文件、显示给人和模型的逻辑路径前缀跟着项目目录走");
+    // Node 不给 node_modules 里的 .ts 去类型，拷到临时目录再用原生 type stripping 加载
+    const goalxCopy = mkdtempSync(join(tmpdir(), "goalx-"));
+    t.after(() => rmSync(goalxCopy, { recursive: true, force: true }));
+    cpSync(join(goalxDir, "extensions"), join(goalxCopy, "extensions"), { recursive: true });
+    const { goalStoragePath } = await import(pathToFileURL(join(goalxCopy, "extensions/storage/goal-root.ts")).href);
+    const ctx = { cwd: "/tmp/goalx-probe" };
+    assert.equal(goalStoragePath(ctx, ".hapilon/goals/archived/a.md"), join(ctx.cwd, ".hapilon/goals/archived/a.md"));
+    assert.equal(goalStoragePath(ctx, ".pi/goals/active_goal_old.md"), join(ctx.cwd, ".hapilon/goals/active_goal_old.md"), "旧前缀照常解析");
+    assert.throws(() => goalStoragePath(ctx, ".pi/other/x.md"), /Invalid goal storage path/);
 });
 test("ensurePiPatch（fixture）：两条 billion-context 规则命中、温和措辞精确、局部 state 先于 decideNudge、双 marker 落盘", (t) => {
     const fx = buildFixture();
