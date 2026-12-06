@@ -297,8 +297,12 @@ export const ORCA_BROWSER_RULE = {
   name: "orca-browser",
   content: `# 用 Orca 的浏览器操作网页
 
-在 Orca 里默认用它内置的浏览器（orca-cli skill），页面在 Orca 的标签页里可见，用户能看着你操作。同一任务沿用同一个标签页，不接管用户其它标签页。
-只有需要复用你已登录的 Ego Lite 时才用 ego-browser。不读取或复制 Cookie。`,
+在 Orca 里默认用它内置的浏览器，页面在 Orca 的标签页里可见，用户能看着你操作。orca-cli skill 不在 Pi 会话里加载，命令直接用 bash 跑；不在 Orca 终端里时加 --worktree path:<工作树路径>：
+- 开页：orca tab create --url <url>（没有标签页时 orca goto 会报 browser_no_tab）
+- 读页：orca snapshot、orca eval --expression "<js>"、orca screenshot
+- 操作与收尾：orca click / type / scroll 等，同 orca <命令> --help；用完 orca tab close
+同一任务沿用同一个标签页，不接管用户其它标签页。
+不要用 browser_* 工具开网页：那是另开的 Chromium 窗口，用户在 Orca 里看不见。只有需要复用你已登录的 Ego Lite 时才用 ego-browser。不读取或复制 Cookie。`,
 };
 
 /**

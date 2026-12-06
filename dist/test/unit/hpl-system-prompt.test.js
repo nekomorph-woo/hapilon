@@ -410,6 +410,8 @@ describe("buildHapilonRules", () => {
         const ego = { name: "ego-browser", content: "默认用 ego-browser" };
         const guest = buildHapilonRules([ego], "guest", "orca");
         assert.ok(guest.includes('name="orca-browser"'));
+        assert.ok(guest.includes("orca tab create --url"), "orca-cli skill 在 Pi 会话里不加载，规则得直接给命令");
+        assert.ok(guest.includes("不要用 browser_* 工具"), "browser_* 开的是 Orca 里看不见的另一个 Chromium");
         assert.ok(guest.includes("申报「没验证」不能替代验证"), "guest 的行动偏置也要堵申报替代验证");
         assert.ok(guest.includes('name="orca-host-context"'), "模型要知道自己在 Orca 里、是 guest profile");
         assert.ok(!guest.includes("默认用 ego-browser"), "终端场景的 ego 规则不进场");
