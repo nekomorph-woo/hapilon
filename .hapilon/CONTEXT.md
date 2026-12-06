@@ -30,5 +30,5 @@
 | 会话交接 | 把一件事从一个 hapi 会话交给另一个会话（`@会话[…]`、`@new`、`ww_handoff`），带三条契约：改了哪些文件 / 怎么验证 / 没做完什么 | 2026-11-29 |
 | 回传 | 收方做完后发回发方的结果（`ww_handback`），同样带三条契约 | 2026-11-29 |
 | 组 | 用 `/ww group new|join|leave` 显式把会话编成一组；只有 `@new` 开出的会话和被交接过的会话会自动入发起方的组 | 2026-11-29 |
-| profile | hapi 按运行场景选的加载集：master（herdr / 终端里的主控，全量）或 guest（Orca 这类编排器里，不加载 team 与会话互联）；`HAPILON_PROFILE` 可强制。与模型「档位」不是一回事 | 2026-12-05 |
+| profile | hapi 按运行场景选的加载集：master（herdr / 终端里的主控，全量）或 guest（Orca 这类编排器里，不加载 team 与会话互联，也不加载靠终端界面的任务对账提醒、recap、找回会话、ask_user）；`HAPILON_PROFILE` 可强制。与模型「档位」不是一回事 | 2026-12-05 |
 | 宿主 | 启动 hapi 的最外层容器（terminal / herdr / orca），靠环境变量认出，决定默认 profile | 2026-12-05 |

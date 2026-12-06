@@ -48,10 +48,14 @@ describe("resolveProfile", () => {
 });
 
 describe("isGuestExcludedExtension", () => {
-  it("排除编排两件套和 billion-context，其余都留", () => {
+  it("排除编排两件套、billion-context 和依赖终端界面的四个，其余都留", () => {
     assert.equal(isGuestExcludedExtension("hpl-orchestra"), true);
     assert.equal(isGuestExcludedExtension("hpl-work-with"), true);
     assert.equal(isGuestExcludedExtension("billion-context-pi"), true);
+    assert.equal(isGuestExcludedExtension("hpl-tasks-reconcile"), true);
+    assert.equal(isGuestExcludedExtension("hpl-recap"), true);
+    assert.equal(isGuestExcludedExtension("hpl-find-session"), true);
+    assert.equal(isGuestExcludedExtension("@zhushanwen/pi-ask-user"), true);
     assert.equal(isGuestExcludedExtension("hpl-herdr"), false);
     assert.equal(isGuestExcludedExtension("hpl-safety-gate"), false);
     assert.equal(isGuestExcludedExtension("@nklisch/pi-background-tasks"), false);

@@ -30,12 +30,13 @@ describe("resolveNpmExtensionPaths()", () => {
         assert.ok(webAccess.endsWith("pi-web-access/index.ts"), `web-access: ${webAccess}`);
         assert.ok(goalX.endsWith("pi-goal-x/extensions/goal.ts"), `goal-x: ${goalX}`);
     });
-    it("exclude 按包名剔除：guest profile 下 billion-context 不在，其余顺序不变", async () => {
+    it("exclude 按包名剔除：guest profile 下 billion-context 与 ask-user 不在，其余顺序不变", async () => {
         const all = resolveNpmExtensionPaths();
         const guest = await Effect.runPromise(resolveNpmExtensionPathsEffect(isGuestExcludedExtension));
-        assert.equal(guest.length, all.length - 1);
-        assert.ok(!guest.some((p) => p.includes("billion-context-pi")));
-        assert.deepEqual(guest, all.filter((p) => !p.includes("billion-context-pi")));
+        const excluded = (p) => p.includes("billion-context-pi") || p.includes("pi-ask-user");
+        assert.equal(guest.length, all.length - 2);
+        assert.ok(!guest.some(excluded));
+        assert.deepEqual(guest, all.filter((p) => !excluded(p)));
     });
     it("MCP 走 pi 内置（builtin:mcp），npm 扩展里没有 adapter", () => {
         const paths = resolveNpmExtensionPaths();
