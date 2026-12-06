@@ -111,9 +111,10 @@ describe("parseCommandLine / firstUserPreview", () => {
 });
 
 describe("originOf / parseTimestamp", () => {
-  it("home agent/skills=user，.pi/skills=project，其余=builtin", () => {
+  it("home agent/skills=user，项目 .hapilon/ 下的 skills=project，其余=builtin", () => {
     assert.equal(originOf(`${HOME}/agent/skills/dom/SKILL.md`, HOME), "user");
-    assert.equal(originOf("/Volumes/work/demo/.pi/skills/local/SKILL.md", HOME), "project");
+    assert.equal(originOf("/Volumes/work/demo/.hapilon/skills/local/SKILL.md", HOME), "project");
+    assert.equal(originOf("/Volumes/work/demo/.hapilon/agents/skills/local/SKILL.md", HOME), "project");
     assert.equal(originOf("/Volumes/work/hapilon/resources/skills/ask/SKILL.md", HOME), "builtin");
   });
 

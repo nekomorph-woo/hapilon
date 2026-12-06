@@ -27,7 +27,7 @@ export function resolveTaskFilePath(input: TaskLocationInput): string | undefine
     if (!input.sessionId) return undefined;
     return sessionTaskFile(input.cwd, input.sessionId, scope);
   }
-  return join(input.cwd, ".pi", "tasks", "tasks.json");
+  return join(input.cwd, ".hapilon", "tasks", "tasks.json");
 }
 
 export interface UnfinishedTask {

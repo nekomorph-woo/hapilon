@@ -1,7 +1,7 @@
 /**
  * hpl-add-dir context.ts 单元测试 — 目录上下文扫描与注入构建纯函数
  *
- * 核心验收：只注入 HAPILON.md（目录根 + .pi/ 子目录），
+ * 核心验收：只注入 HAPILON.md（目录根 + .hapilon/ 子目录），
  * AGENTS.md / CLAUDE.md 存在但不注入——符合 hapilon 受控上下文设计。
  */
 import { describe, it, afterEach } from "node:test";
@@ -36,11 +36,11 @@ describe("scanDirContext — 只读 HAPILON.md", () => {
         const ctx = scanDirContext(dir);
         assert.equal(ctx.hapilonMd, null);
     });
-    it(".pi/ 子目录 HAPILON.md 与根合并", () => {
+    it(".hapilon/ 子目录 HAPILON.md 与根合并", () => {
         const dir = makeTmpDir();
         fs.writeFileSync(path.join(dir, "HAPILON.md"), "根内容");
-        fs.mkdirSync(path.join(dir, ".pi"));
-        fs.writeFileSync(path.join(dir, ".pi", "HAPILON.md"), "子内容");
+        fs.mkdirSync(path.join(dir, ".hapilon"));
+        fs.writeFileSync(path.join(dir, ".hapilon", "HAPILON.md"), "子内容");
         const ctx = scanDirContext(dir);
         assert.ok(ctx.hapilonMd?.includes("根内容"));
         assert.ok(ctx.hapilonMd?.includes("子内容"));

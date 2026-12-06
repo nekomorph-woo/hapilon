@@ -12,7 +12,7 @@ import { Effect } from "effect";
 /** 只注入 HAPILON.md——hapilon 受控上下文体系（AGENTS/CLAUDE 由 --no-context-files 关闭） */
 const CONTEXT_FILES = ["HAPILON.md"];
 // 要扫描的扩展目录，相对于项目根目录
-const EXTENSION_DIRS = [".pi/extensions"];
+const EXTENSION_DIRS = [".hapilon/extensions"];
 /** 解析输入为绝对路径（相对路径基于 cwd），realpath 失败时回退 resolve */
 export function resolveDir(input, cwd) {
     const resolved = path.isAbsolute(input) ? input : path.resolve(cwd, input);
@@ -50,21 +50,21 @@ export function readFileSafe(filePath) {
 export const readFileSafeEffect = (filePath) => Effect.sync(() => readFileSafe(filePath));
 // ─── 扫描 ─────────────────────────────────────────────────────────────
 /**
- * 扫描目录中的 HAPILON.md（根 + .pi/ 子目录）和扩展提示。
+ * 扫描目录中的 HAPILON.md（根 + .hapilon/ 子目录）和扩展提示。
  */
 const scanDirContextSync = (dir) => {
     const ctx = {
         hapilonMd: null,
         extensionPaths: [],
     };
-    // 从根目录和 .pi/ 子目录读取 HAPILON.md
+    // 从根目录和 .hapilon/ 子目录读取 HAPILON.md
     for (const name of CONTEXT_FILES) {
         const content = readFileSafe(path.join(dir, name));
         if (content)
             ctx.hapilonMd = content;
     }
     for (const name of CONTEXT_FILES) {
-        const piContent = readFileSafe(path.join(dir, ".pi", name));
+        const piContent = readFileSafe(path.join(dir, ".hapilon", name));
         if (piContent) {
             ctx.hapilonMd = (ctx.hapilonMd ?? "") + "\n\n" + piContent;
         }
@@ -133,7 +133,7 @@ const buildContextInjectionSync = (dirs) => {
         try {
             const entries = fs.readdirSync(dir.absolutePath, { withFileTypes: true });
             const topLevel = entries
-                .filter((e) => !e.name.startsWith(".") || e.name === ".pi" || e.name === ".agents")
+                .filter((e) => !e.name.startsWith(".") || e.name === ".hapilon" || e.name === ".agents")
                 .slice(0, 20)
                 .map((e) => `${e.isDirectory() ? "📂" : "📄"} ${e.name}`);
             if (topLevel.length > 0) {

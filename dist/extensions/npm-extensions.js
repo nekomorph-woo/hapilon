@@ -42,7 +42,7 @@ const NPM_EXTENSIONS = [
     // compress/decompress/search_context/acp_status 模型侧工具与 /acp 系命令。
     // 它会 cancel pi 原生 compaction（session_before_compact 钩子）——压缩权移交。
     // ⚠ 互斥：永不与 `bili plugin install pi` 的 native 形态双开（双压）。
-    // 内置 delegate subagent 由 hapilon 种子的 ~/.pi/acp.json（delegate.enabled:false）关闭。
+    // 内置 delegate subagent 由 hapilon 种子的 <HAPILON_HOME>/acp.json（delegate.enabled:false）关闭。
     // guest profile 不加载：宿主的 Compact 走 pi 原生压缩，被它 cancel 后静默无效。
     ["billion-context-pi", "dist/index.js"],
     // 计算机与浏览器驾驶（实测对过的扩展）：

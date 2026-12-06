@@ -2,7 +2,7 @@
  * hpl-add-dir — 外部目录管理扩展（vendor 自 pi-add-dir v1.3.1，hapilon 改造）
  *
  * 按 hapilon 受控上下文设计改造：
- * - 只注入 HAPILON.md（目录根 + .pi/ 子目录）——AGENTS.md / CLAUDE.md
+ * - 只注入 HAPILON.md（目录根 + .hapilon/ 子目录）——AGENTS.md / CLAUDE.md
  *   不读取不注入（hapilon 以 --no-context-files 关闭内核 AGENTS/CLAUDE 识别，
  *   上下文体系由 HAPILON.md + rules 接管，外部目录同样遵守）
  * - 外部目录 skills 不注入、不注册（--no-skills + hpl-skills-discover 受控收集同理）
@@ -101,7 +101,7 @@ export default function hplAddDir(pi) {
         // 检测扩展并构建提示
         const extensionHints = [];
         if (dirCtx.extensionPaths.length > 0) {
-            extensionHints.push(`Found ${dirCtx.extensionPaths.length} extension(s) in ${label}/.pi/extensions/.`, `   To enable them, add to your settings.json:`, `   { "extensions": ["${absolutePath}/.pi/extensions"] }`, `   Then /reload to activate.`);
+            extensionHints.push(`Found ${dirCtx.extensionPaths.length} extension(s) in ${label}/.hapilon/extensions/.`, `   To enable them, add to your settings.json:`, `   { "extensions": ["${absolutePath}/.hapilon/extensions"] }`, `   Then /reload to activate.`);
         }
         const foundStr = found.length > 0 ? ` Found: ${found.join(", ")}.` : " No HAPILON.md found.";
         const message = `Added ${label} (${absolutePath}).${foundStr}`;

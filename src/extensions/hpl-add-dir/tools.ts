@@ -111,8 +111,8 @@ export function registerTools(pi: ExtensionAPI, ops: CommandOps): void {
         response.push("\nHAPILON.md content has been injected into system context.");
       }
       if (dirCtx.extensionPaths.length > 0) {
-        response.push(`\nFound ${dirCtx.extensionPaths.length} extension(s) in .pi/extensions/.`);
-        response.push(`To enable: add "${resolvedPath}/.pi/extensions" to settings.json extensions array, then /reload.`);
+        response.push(`\nFound ${dirCtx.extensionPaths.length} extension(s) in .hapilon/extensions/.`);
+        response.push(`To enable: add "${resolvedPath}/.hapilon/extensions" to settings.json extensions array, then /reload.`);
       }
       response.push(`\nYou can now access files at: ${resolvedPath}`);
 

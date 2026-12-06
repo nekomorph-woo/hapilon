@@ -23,7 +23,7 @@ export function resolveTaskFilePath(input) {
             return undefined;
         return sessionTaskFile(input.cwd, input.sessionId, scope);
     }
-    return join(input.cwd, ".pi", "tasks", "tasks.json");
+    return join(input.cwd, ".hapilon", "tasks", "tasks.json");
 }
 /** run 结束仍存在的未收尾任务（pending/in_progress）。
  *  文件存在但结构损坏时抛错，由 pi 的 handler 错误通道浮出。 */

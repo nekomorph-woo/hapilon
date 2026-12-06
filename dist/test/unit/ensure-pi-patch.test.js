@@ -119,9 +119,14 @@ test("ensurePiPatch（fixture）：单条 billion-context 规则已应用时另�
     assert.ok(wording && reset, "规则表应含两条 billion-context 规则");
     if (!wording || !reset)
         return;
+    // 同文件其余 billion-context 规则的锚点也要在场，否则它们失配会让整包补丁判 stale
+    const otherAnchors = PATCH_RULES
+        .filter((r) => r.package === BILLION_CONTEXT_PACKAGE && r !== wording && r !== reset)
+        .map((r) => Array(r.occurrences).fill(r.find).join("\n"))
+        .join("\n");
     // 方向 A：冷却重置已在（旧版残留），措辞规则待应用
     {
-        const fx = buildFixture(`${wording.find}\n${reset.replace}`);
+        const fx = buildFixture(`${wording.find}\n${reset.replace}\n${otherAnchors}`);
         t.after(() => fx.cleanup());
         assert.equal(ensurePiPatch({ piDir: fx.piDir, hapilonRoot: fx.hapilonRoot }).kind, "patched");
         const text = readFileSync(fx.bcFile, "utf8");
@@ -133,7 +138,7 @@ test("ensurePiPatch（fixture）：单条 billion-context 规则已应用时另�
     }
     // 方向 B：措辞已在，冷却重置待应用
     {
-        const fx = buildFixture(`${wording.replace}\n${reset.find}`);
+        const fx = buildFixture(`${wording.replace}\n${reset.find}\n${otherAnchors}`);
         t.after(() => fx.cleanup());
         assert.equal(ensurePiPatch({ piDir: fx.piDir, hapilonRoot: fx.hapilonRoot }).kind, "patched");
         const text = readFileSync(fx.bcFile, "utf8");

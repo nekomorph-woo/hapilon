@@ -32,17 +32,17 @@ describe("resolveTaskFilePath", () => {
     assert.equal(resolveTaskFilePath({ ...base, piTasks: "mylist" }), "mylist");
   });
 
-  it("project scope 固定到工作区 .pi/tasks/tasks.json", () => {
-    assert.equal(resolveTaskFilePath({ ...base, taskScope: "project" }), join(cwd, ".pi", "tasks", "tasks.json"));
+  it("project scope 固定到工作区 .hapilon/tasks/tasks.json", () => {
+    assert.equal(resolveTaskFilePath({ ...base, taskScope: "project" }), join(cwd, ".hapilon", "tasks", "tasks.json"));
   });
 
   it("session scope 按 sessionId 定位工作区任务文件；缺 sessionId 视为内存态", () => {
-    assert.equal(resolveTaskFilePath({ ...base, taskScope: "session" }), join(cwd, ".pi", "tasks", "tasks-s1.json"));
+    assert.equal(resolveTaskFilePath({ ...base, taskScope: "session" }), join(cwd, ".hapilon", "tasks", "tasks-s1.json"));
     assert.equal(resolveTaskFilePath({ ...base, taskScope: "session", sessionId: undefined }), undefined);
   });
 
   it("scope 缺省视同 session", () => {
-    assert.equal(resolveTaskFilePath(base), join(cwd, ".pi", "tasks", "tasks-s1.json"));
+    assert.equal(resolveTaskFilePath(base), join(cwd, ".hapilon", "tasks", "tasks-s1.json"));
   });
 });
 

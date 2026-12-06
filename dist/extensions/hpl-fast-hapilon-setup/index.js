@@ -2,7 +2,6 @@ import { getSupportedThinkingLevels } from "@earendil-works/pi-ai";
 import { BorderedLoader } from "@earendil-works/pi-coding-agent";
 import { Data, Effect } from "effect";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { hapilonHome } from "../../config/hapilon-home.js";
 import { runMenuLoop } from "../../shared/menu-loop.js";
@@ -131,8 +130,8 @@ async function setupEgo(pi, ctx) {
     const same = existing.right === template;
     ctx.ui.notify(same ? "Ego Lite 规则已启用。" : `保留现有的同名规则，未覆盖 ${path}`, same ? "info" : "warning");
 }
-const ACP_CONFIG_PATH = join(homedir(), ".pi", "acp.json");
-/** 上下文压缩档位：按每个可用模型的最大上下文选档，写进 billion-context 读的 ~/.pi/acp.json */
+const ACP_CONFIG_PATH = join(hapilonHome(), "acp.json");
+/** 上下文压缩档位：按每个可用模型的最大上下文选档，写进 billion-context 读的 <HAPILON_HOME>/acp.json */
 async function setupCompress(ctx) {
     const models = ctx.modelRegistry.getAvailable().map((model) => ({
         provider: model.provider,

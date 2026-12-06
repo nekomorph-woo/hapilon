@@ -29,11 +29,11 @@ export function parseSkillInjection(text) {
     const args = end >= 0 ? text.slice(end + "</skill>".length).trim() : "";
     return { skill: match[1], location: match[2], args };
 }
-/** origin 按绝对路径判：home 下 agent/skills = 用户外置，项目 .pi/skills = 项目，其余 = 内置 */
+/** origin 按绝对路径判：home 下 agent/skills = 用户外置，项目 .hapilon/ 下的 skills = 项目，其余 = 内置 */
 export function originOf(location, home) {
     if (location.startsWith(join(home, "agent", "skills") + "/"))
         return "user";
-    if (location.includes("/.pi/skills/"))
+    if (location.includes("/.hapilon/skills/") || location.includes("/.hapilon/agents/skills/"))
         return "project";
     return "builtin";
 }

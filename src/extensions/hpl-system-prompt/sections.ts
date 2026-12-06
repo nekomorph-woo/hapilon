@@ -52,12 +52,13 @@ export function buildPiDocText(): string {
     `- Global extensions: ${home}/agent/extensions/  (not ~/.pi/agent/extensions/)\n` +
     `- Global skills: ${home}/agents/skills/<name>/SKILL.md\n` +
     `- Global settings: ${home}/agent/settings.json\n` +
-    `- Project extensions: .pi/extensions/\n` +
+    `- Project config dir: .hapilon/ (pi's own default .pi/ is patched away) — extensions/, skills/, prompts/, settings.json, SYSTEM.md\n` +
     `- Project skills: .hapilon/agents/skills/<name>/SKILL.md\n` +
     `- hapilon context: global ${home}/HAPILON.md; project-level write .hapilon/HAPILON.md ` +
     `(commit it), never root HAPILON.md (not loaded) (ancestor-traversal, auto-injected)\n` +
     `- hapilon rules: ${home}/agents/rules/*.md, .hapilon/agents/rules/*.md ` +
-    `(ancestor-traversal, auto-injected)`
+    `(ancestor-traversal, auto-injected)\n` +
+    `- Third-party docs that say ~/.pi/agent/... mean ${home}/agent/..., and .pi/... means .hapilon/...`
   );
 }
 
@@ -87,8 +88,8 @@ export const BUILTIN_GUIDELINES = {
  */
 export function buildMcpSectionText(agentDirPath: string): string {
   return (
-    `MCP servers (Model Context Protocol, via pi built-in MCP support; tools are exposed progressively via tool_search by default):\n` +
-    `- Config file: ${agentDirPath}/mcp.json (user-level); per-project overrides in .pi/mcp.json\n` +
+    `MCP servers (Model Context Protocol, via pi built-in MCP support; tools load progressively via tool_search by default):\n` +
+    `- Config file: ${agentDirPath}/mcp.json (user-level); per-project overrides in .hapilon/mcp.json\n` +
     `- Schema: {"mcpServers": {"<name>": {"type": "stdio", "command": "...", "args": [...], "env": {...}} ` +
     `or {"type": "http", "url": "...", "headers": {...}}}}\n` +
     `- When the user asks to add/install an MCP server, edit that exact file ` +

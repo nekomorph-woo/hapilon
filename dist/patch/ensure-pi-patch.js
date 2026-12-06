@@ -16,8 +16,6 @@ import { fileURLToPath } from "node:url";
 const PI_PACKAGE = "@earendil-works/pi-coding-agent";
 /** 第二目标包:编辑器组件在 pi-tui 里(与 pi 同 scope、同层安装) */
 const PI_TUI_PACKAGE = "@earendil-works/pi-tui";
-/** 补丁标记:仅作无 marker 规则的回退（当前表内所有规则均自带 marker） */
-const PATCH_MARKER = "__hapilonPatched";
 /** 中段 slash 触发钩子的 marker(editor 触发门补丁专用) */
 const MID_TEXT_SLASH_MARKER = "__hapiMidTextSlash";
 /** 「/」键中段触发钩子的 marker(独立 marker,防同 marker 早退漏应用) */
@@ -51,6 +49,20 @@ const HAPI_PONYTAIL_WORKFLOW_MARKER = "hapiPonytailWorkflow";
 const HAPI_PONYTAIL_COMMENTS_MARKER = "hapiPonytailComments";
 /** ponytail 收尾句不再要求申报「跳过了什么」（申报替代验证的漏洞）的 marker */
 const HAPI_PONYTAIL_CLOSING_MARKER = "hapiPonytailClosing";
+/** 配置目录迁移（.pi → .hapilon）：内核常量与第三方包项目级路径共用的 marker */
+const HAPI_PROJECT_DIR_MARKER = "hapiProjectDir";
+/** billion-context 用户级配置目录名跟着 agent 目录走的 marker */
+const HAPI_ACP_CONFIG_DIR_MARKER = "hapiAcpConfigDir";
+/** billion-context 项目级 acp.json 与安装探测跟着内核项目目录走的 marker */
+const HAPI_ACP_PROJECT_DIR_MARKER = "hapiAcpProjectDir";
+/** pi-tasks 共享清单目录跟着 agent 目录走的 marker */
+const HAPI_SHARED_TASKS_DIR_MARKER = "hapiSharedTasksDir";
+/** pi-browser-use 默认浏览器 profile 落 agent 目录的 marker */
+const HAPI_BROWSER_PROFILE_MARKER = "hapiBrowserProfile";
+/** pi-tasks 扩展包名（hapilon 自身的依赖） */
+const TASKS_PACKAGE = "@tintinweb/pi-tasks";
+/** pi-browser-use 扩展包名（hapilon 自身的依赖） */
+const BROWSER_USE_PACKAGE = "@amaster.ai/pi-browser-use";
 /** ponytail 包名（hapilon 自身的依赖） */
 const PONYTAIL_PACKAGE = "@dietrichgebert/ponytail";
 /** 压缩内核包名（hapilon 自身的依赖） */
@@ -96,11 +108,27 @@ const PI_BUNDLE_CHUNKS = "dist/bundle/chunks";
 /** SelectList 选中项描述两行展开的 marker */
 const HAPI_DESC_WRAP_MARKER = "hapiDescWrap";
 /**
- * 全部改动均为字符串级替换，逐条 anchors 与实际安装产物 byte-for-byte 校验过
- * （pi-tui editor.js 2 条 + select-list.js 2 条 + pi bundle chunk 8 条 + pi 主包 5 条
- * + background-tasks.ts 6 条 + pi-subagents host.js/settings.js 2 条 + ponytail 3 条
- * + billion-context-pi dist/index.js 2 条 + 消息组件 6 条，共 42 条）。
+ * 全部改动均为字符串级替换，逐条 anchors 与实际安装产物 byte-for-byte 校验过。
  */
+/** 第三方包里写死的 <cwd>/.pi：整文件把 ".pi" 换成 ".hapilon" */
+const projectDirRules = (pkg, files) => files.map(([file, occurrences]) => ({
+    base: "hapilon",
+    package: pkg,
+    file,
+    find: '".pi"',
+    replace: '".hapilon" /*hapilon: hapiProjectDir*/',
+    occurrences,
+    marker: HAPI_PROJECT_DIR_MARKER,
+}));
+/** 工具描述、警告、菜单里的项目路径文案：字符串里放不下 marker 注释，靠替换产物判已补丁 */
+const projectDirTextRule = (pkg, file, find, occurrences) => ({
+    base: "hapilon",
+    package: pkg,
+    file,
+    find,
+    replace: find.replace(".pi/", ".hapilon/"),
+    occurrences,
+});
 /** 补丁规则表(导出仅供测试构造 fixture;运行时只读) */
 export const PATCH_RULES = [
     // ── 中段 slash 补全触发门(hpl-editor-slash):provider 在编辑器触发门之后,
@@ -749,6 +777,129 @@ export const PATCH_RULES = [
         occurrences: 1,
         marker: HAPI_CU_PERM_HINT_MARKER,
     },
+    // ── 配置目录迁移（.pi → .hapilon）：pi 内核把项目级配置目录名写在自己的 package.json
+    //    （piConfig.configDir=".pi"），没有 env 开关；常量本身改掉后 settings.json / skills /
+    //    prompts / extensions / SYSTEM.md / npm 安装整体跟着走。源文件与 bundle chunk 各一条。
+    //    上游若提供项目目录覆盖，删掉这两条。
+    {
+        file: "dist/config.js",
+        find: 'pkg.piConfig?.configDir || ".pi"',
+        replace: '".hapilon" /*hapilon: hapiProjectDir*/',
+        occurrences: 1,
+        marker: HAPI_PROJECT_DIR_MARKER,
+    },
+    {
+        file: PI_BUNDLE_CHUNKS,
+        // 签名取 ENV_AGENT_DIR 的模板串：补丁后锚点文本消失，签名必须是补丁不动到的文本
+        signature: "_CODING_AGENT_DIR`",
+        find: 'CONFIG_DIR_NAME=pkg.piConfig?.configDir||".pi"',
+        replace: 'CONFIG_DIR_NAME=".hapilon"/*hapilon: hapiProjectDir*/',
+        occurrences: 1,
+        marker: HAPI_PROJECT_DIR_MARKER,
+    },
+    // ── billion-context：配置目录名原取 pi 导出的常量（~/.pi），改成像 agent 目录的
+    //    上级目录（~/.hapilon*/agent → ~/.hapilon*），acp.log、acp.json 与安装态标记都跟着
+    //    HAPILON_HOME 走；项目级两处改看内核常量。上游若支持 env 指定，删掉这组。
+    {
+        base: "hapilon",
+        package: BILLION_CONTEXT_PACKAGE,
+        file: "dist/index.js",
+        find: "  if (isDirName(host.CONFIG_DIR_NAME)) return host.CONFIG_DIR_NAME;\n"
+            + "  return dirNameFromAgentDir(host.getAgentDir, home) ?? PI_CONFIG_DIR_NAME;",
+        replace: "  // hapilon: hapiAcpConfigDir — agent 目录的上级目录名优先（~/.hapilon*/agent → ~/.hapilon*），取不到再回落宿主常量\n"
+            + "  return dirNameFromAgentDir(host.getAgentDir, home)\n"
+            + "    ?? (isDirName(host.CONFIG_DIR_NAME) ? host.CONFIG_DIR_NAME : PI_CONFIG_DIR_NAME);",
+        occurrences: 1,
+        marker: HAPI_ACP_CONFIG_DIR_MARKER,
+    },
+    {
+        base: "hapilon",
+        package: BILLION_CONTEXT_PACKAGE,
+        file: "dist/index.js",
+        find: 'return [userConfigPath(homedir(), "acp.json"), userConfigPath(cwd, "acp.json")];',
+        replace: 'return [userConfigPath(homedir(), "acp.json"), path.join(cwd, piModule.CONFIG_DIR_NAME, "acp.json")]; // hapilon: hapiAcpProjectDir',
+        occurrences: 1,
+        marker: HAPI_ACP_PROJECT_DIR_MARKER,
+    },
+    {
+        base: "hapilon",
+        package: BILLION_CONTEXT_PACKAGE,
+        file: "dist/index.js",
+        find: "path9.join(cwd, CONFIG_DIR_NAME",
+        replace: "path9.join(cwd, piModule.CONFIG_DIR_NAME /*hapilon: hapiAcpProjectDir*/",
+        occurrences: 4,
+        marker: HAPI_ACP_PROJECT_DIR_MARKER,
+    },
+    // ── pi-tasks：项目级任务文件与 tasks-config.json 跟着内核项目目录走；共享清单目录
+    //    （PI_TASKS 给裸名字时）写死 ~/.pi/tasks，改到 agent 目录下，与 session-global 同处。
+    ...projectDirRules(TASKS_PACKAGE, [["dist/tasks-config.js", 2], ["dist/index.js", 1], ["dist/task-paths.js", 1]]),
+    {
+        base: "hapilon",
+        package: TASKS_PACKAGE,
+        file: "dist/task-store.js",
+        find: 'import { dirname, isAbsolute, join } from "node:path";',
+        replace: 'import { dirname, isAbsolute, join } from "node:path";\n'
+            + 'import { getAgentDir } from "@earendil-works/pi-coding-agent"; // hapilon: hapiSharedTasksDir',
+        occurrences: 1,
+        marker: HAPI_SHARED_TASKS_DIR_MARKER,
+    },
+    {
+        base: "hapilon",
+        package: TASKS_PACKAGE,
+        file: "dist/task-store.js",
+        find: 'const TASKS_DIR = join(homedir(), ".pi", "tasks");',
+        replace: 'const TASKS_DIR = join(getAgentDir(), "tasks"); // hapilon: hapiSharedTasksDir',
+        occurrences: 1,
+        marker: HAPI_SHARED_TASKS_DIR_MARKER,
+    },
+    projectDirTextRule(TASKS_PACKAGE, "dist/ui/settings-menu.js", ".pi/tasks/tasks-<sessionId>.json", 1),
+    // ── pi-subagents：项目级 schedules / agent-memory / agents / skills / agent-tool-description
+    //    跟着内核项目目录走（settings.js 的 subagents.json 见 hapiSubagentsDir）。旧位置的
+    //    兼容读（~/.pi/agent-memory、~/.pi/skills）保留：只有那里已有文件才读，不新建。
+    ...projectDirRules(SUBAGENTS_PACKAGE, [
+        ["dist/enabled-models.js", 1],
+        ["dist/schedule-store.js", 1],
+        ["dist/index.js", 1],
+        ["dist/workflow/saved.js", 1],
+        ["dist/agent-file-toggle.js", 1],
+        ["dist/custom-agents.js", 1],
+    ]),
+    {
+        base: "hapilon",
+        package: SUBAGENTS_PACKAGE,
+        file: "dist/memory.js",
+        find: 'join(cwd, ".pi", "agent-memory',
+        replace: 'join(cwd, ".hapilon" /*hapilon: hapiProjectDir*/, "agent-memory',
+        occurrences: 2,
+        marker: HAPI_PROJECT_DIR_MARKER,
+    },
+    {
+        base: "hapilon",
+        package: SUBAGENTS_PACKAGE,
+        file: "dist/skill-loader.js",
+        find: 'join(cwd, ".pi", "skills")',
+        replace: 'join(cwd, ".hapilon" /*hapilon: hapiProjectDir*/, "skills")',
+        occurrences: 1,
+        marker: HAPI_PROJECT_DIR_MARKER,
+    },
+    // 文案里的项目路径要跟代码一致，否则模型照着 .pi/ 建文件、警告指向不存在的配置
+    projectDirTextRule(SUBAGENTS_PACKAGE, "dist/index.js", ".pi/agents", 7),
+    projectDirTextRule(SUBAGENTS_PACKAGE, "dist/index.js", ".pi/workflows", 1),
+    projectDirTextRule(SUBAGENTS_PACKAGE, "dist/index.js", ".pi/subagents.json", 2),
+    projectDirTextRule(SUBAGENTS_PACKAGE, "dist/workflow/collisions.js", ".pi/subagents.json", 1),
+    projectDirTextRule(SUBAGENTS_PACKAGE, "dist/workflow/tool-description.js", ".pi/workflows", 1),
+    projectDirTextRule(SUBAGENTS_PACKAGE, "dist/skill-loader.js", "not found in .pi/skills/", 1),
+    // ── pi-browser-use：默认浏览器 profile 写死 ~/.pi/browser-profile，除 settings 的
+    //    userDataDir 外没有开关；改落 agent 目录。上游若读 PI_CODING_AGENT_DIR，删掉这条。
+    {
+        base: "hapilon",
+        package: BROWSER_USE_PACKAGE,
+        file: "dist/config.js",
+        find: "join(homedir(), '.pi', 'browser-profile')",
+        replace: "join(process.env.PI_CODING_AGENT_DIR ?? join(homedir(), '.hapilon', 'agent'), 'browser-profile') /*hapilon: hapiBrowserProfile*/",
+        occurrences: 1,
+        marker: HAPI_BROWSER_PROFILE_MARKER,
+    },
 ];
 /**
  * 目标文件的唯一键与磁盘路径:pi 主包用 findPiDir,其余包按同 scope 同层解析
@@ -873,7 +1024,12 @@ export function ensurePiPatch(options = {}) {
     }
     if (readProblems.length > 0)
         return { kind: "stale", piDir, problems: readProblems };
-    const alreadyPatched = targets.every((target) => target.rules.every((rule) => contents.get(target.key).includes(rule.marker ?? PATCH_MARKER)));
+    // 无 marker 的规则（字符串里的纯文本替换）认替换产物；有 marker 的仍认 marker：
+    // 插入式规则的替换产物会在改版后失配，只有 marker 能跨版本认出「已应用」。
+    const alreadyPatched = targets.every((target) => {
+        const text = contents.get(target.key);
+        return target.rules.every((rule) => text.includes(rule.marker ?? rule.replace));
+    });
     if (alreadyPatched) {
         return { kind: "already-patched", piDir };
     }
@@ -927,7 +1083,8 @@ export function ensurePiPatch(options = {}) {
     const files = [];
     for (const target of targets) {
         const text = next.get(target.key);
-        if (text === undefined)
+        // 混合态下没变的文件不重写：同样的内容落盘只会白白惊动文件监听
+        if (text === undefined || text === contents.get(target.key))
             continue;
         try {
             writeFileSync(target.path, text, "utf8");

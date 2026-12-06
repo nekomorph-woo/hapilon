@@ -5,7 +5,8 @@
 | 忌口 | writing_style 里须避免的 AI 味词表，两次或叠加才算违例 | 2026-10-24 |
 | 档位 | `tier:<名>[<序号>]` 按档选模型；定义在 model-tiers.json，项目按档覆盖全局 | 2026-11-08 |
 | 双层配置 | 同名配置全局 `~/.hapilon*/` 与项目 `.hapilon/` 各一份，项目整体覆盖全局 | 2026-11-08 |
-| 补丁 | 对 pi 与三方包源码的幂等字符串替换（ensure-pi-patch），行内 marker 判已打 | 2026-11-08 |
+| 补丁 | 对 pi 与三方包源码的幂等字符串替换（ensure-pi-patch），行内 marker 判已打，纯文本规则以替换产物判 | 2026-11-08 |
+| 项目配置目录 | pi 项目级配置（settings.json、mcp.json、extensions/、skills/、prompts/、SYSTEM.md）所在的目录，hapilon 里是 `.hapilon/`——补丁把内核常量从 `.pi` 改了过来，第三方包写死的 `.pi` 路径一并迁；用户级配置跟着 agent 目录（`~/.hapilon*/agent`）走 | 2026-12-06 |
 | 锚点失配 | 上游升级后补丁锚点字符串找不到，启动告警并优雅降级 | 2026-11-08 |
 | HAPILON.md | 项目约定文件：全局与向上链常驻注入，子目录 `.hapilon/HAPILON.md` 按需注入 | 2026-11-08 |
 | 词汇表 | `.hapilon/CONTEXT.md`，人与 AI 共同维护的项目统一叫法表 | 2026-11-08 |

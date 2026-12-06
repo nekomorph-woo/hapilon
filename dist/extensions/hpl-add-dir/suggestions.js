@@ -60,9 +60,9 @@ const PROJECT_MARKERS = [
 /** 使目录对 hpl-add-dir 格外有价值的文件/目录 */
 const CONTEXT_MARKERS = [
     "HAPILON.md",
-    ".pi/HAPILON.md",
+    ".hapilon/HAPILON.md",
 ];
-const EXTENSION_DIR = ".pi/extensions";
+const EXTENSION_DIR = ".hapilon/extensions";
 // ---------------------------------------------------------------------------
 // 辅助函数
 // ---------------------------------------------------------------------------
@@ -801,7 +801,7 @@ function scoreCandidates(candidates, _cwd) {
         // 含扩展的加分
         if (hasExtensions(dir)) {
             score = Math.min(score + 0.1, 1.0);
-            data.reasons.push("has .pi/extensions");
+            data.reasons.push("has .hapilon/extensions");
         }
         // reasons 去重
         const uniqueReasons = [...new Set(data.reasons)];

@@ -113,7 +113,8 @@ export function originBreakdown(events) {
     return breakdown;
 }
 /**
- * 可用 skill 全集：内置包 resources/skills + 各 home 的 agent/skills + cwd 的 .pi/skills。
+ * 可用 skill 全集：内置包 resources/skills + 各 home 的 agent/skills + cwd 的 .hapilon/skills
+ * （pi 项目级）与 .hapilon/agents/skills（hapilon 项目级）。
  * CLI 路径缺失（裸 pi 加载）时内置部分为空，不猜。
  */
 export function listAvailableSkills(homeDir) {
@@ -147,7 +148,8 @@ export function listAvailableSkills(homeDir) {
     if (cliPath)
         addFrom(join(dirname(cliPath), "..", "resources", "skills"));
     addFrom(join(homeDir, "agent", "skills"));
-    addFrom(join(process.cwd(), ".pi", "skills"));
+    addFrom(join(process.cwd(), ".hapilon", "skills"));
+    addFrom(join(process.cwd(), ".hapilon", "agents", "skills"));
     return [...byName.values()].sort((a, b) => a.name.localeCompare(b.name));
 }
 /** 窗口内零使用的 skill（对可用全集做差集） */

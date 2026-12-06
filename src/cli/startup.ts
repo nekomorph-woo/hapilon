@@ -100,7 +100,7 @@ export const prepareStartupEffect = (args: string[]): Effect.Effect<PiLaunchPlan
   if (teamTasks && !teamRole) {
     return yield* Effect.fail(new StartupError({ message: "--team-tasks 需要与 --team-role 一起使用" }));
   }
-  // 任务列表只能是绝对路径：相对路径会被 pi-tasks 当成 ~/.pi/tasks 下的列表名，
+  // 任务列表只能是绝对路径：相对路径会被 pi-tasks 当成 agent 目录 tasks/ 下的列表名，
   // 静默写错地方比启动失败难查得多。
   if (teamTasks && !isAbsolute(teamTasks)) {
     return yield* Effect.fail(new StartupError({ message: `--team-tasks 必须是绝对路径：${teamTasks}` }));

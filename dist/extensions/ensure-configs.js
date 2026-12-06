@@ -1,9 +1,9 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { homedir } from "node:os";
 import { createRequire } from "node:module";
 import { Effect } from "effect";
 import { ConfigWriteError } from "../config/config-io.js";
+import { hapilonHome } from "../config/hapilon-home.js";
 /**
  * 扩展默认配置：
  *
@@ -19,7 +19,7 @@ import { ConfigWriteError } from "../config/config-io.js";
  * hapilon 预置的 pi-tasks 默认值：
  * - autoCascade 默认开：级联依赖 pi-subagents，上游默认关是因为 pi 可能没装它。
  * - taskScope 用 session-global：上游默认 session 会把 tasks-<sessionId>.json
- *   写进项目根 .pi/tasks/，那是运行时状态而非项目内容；session-global 让它落到
+ *   写进项目根 .hapilon/tasks/，那是运行时状态而非项目内容；session-global 让它落到
  *   <agentDir>/tasks/sessions/<projectKey>/，用户仓库保持干净（上游原生配置，升级免疫）。
  */
 const TASKS_CONFIG_DEFAULTS = { autoCascade: true, taskScope: "session-global" };
@@ -230,8 +230,8 @@ const ensureVisionAgentEffect = (agentDir) => Effect.gen(function* () {
  * pi-subagents/Agent 派发重叠（该扩展的 pi-subagents 检测认不出 hapilon 的
  * 挂载方式，必须显式关）。关自更新——依赖版本由 hapilon 的发版流程管，后台自装
  * 绕过锁版与测试；它的 npm view 子进程还会被 Windows 下的 herdr 当成 pane 名。
- * standalone 版只认 ~/.pi/acp.json（用户级）与 <cwd>/.pi/acp.json（项目级），
- * 无 env 覆盖；种用户级，仅不存在时写，用户改过（如 forceEnable）永不覆盖。
+ * 用户级只认 <配置目录>/acp.json，配置目录跟着 agent 目录走（补丁 hapiAcpConfigDir），
+ * 即 HAPILON_HOME 下；种这里，仅不存在时写，用户改过（如 forceEnable）永不覆盖。
  */
 const BILI_CONFIG_DEFAULTS = { delegate: { enabled: false }, autoUpdate: false };
 /**
@@ -290,8 +290,8 @@ export const ensureExtensionConfigsEffect = (agentDir) => Effect.gen(function* (
     yield* ensureVisionAgentEffect(agentDir);
     // MCP 渐进式暴露 + TUI 模式保持 regular（均未设置时种子一次）
     yield* seedPiSettingsEffect(agentDir);
-    // billion-context：关内置 delegate（用户级 ~/.pi/acp.json）
-    yield* ensureJsonConfigEffect(join(homedir(), ".pi"), "acp.json", BILI_CONFIG_DEFAULTS);
+    // billion-context：关内置 delegate（用户级 HAPILON_HOME/acp.json）
+    yield* ensureJsonConfigEffect(hapilonHome(), "acp.json", BILI_CONFIG_DEFAULTS);
     // 主题已移除：清理旧安装 settings.json 里的 hapilon 主题残留
     yield* cleanupThemeSettingsEffect(agentDir);
 });

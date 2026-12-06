@@ -71,7 +71,7 @@ describe("来源与闲置", () => {
     it("originBreakdown 计数", () => {
         assert.deepEqual(originBreakdown([event({}), event({ origin: "user" }), event({ origin: "user" }), event({ origin: "project" })]), { builtin: 1, user: 2, project: 1 });
     });
-    it("listAvailableSkills 收三个目录；idleSkills 做差集", () => {
+    it("listAvailableSkills 收四个目录；idleSkills 做差集", () => {
         const home = mkdtempSync(join(tmpdir(), "hpl-metrics-stats-"));
         try {
             const savedCli = process.env.HAPILON_CLI_PATH;
@@ -80,9 +80,10 @@ describe("来源与闲置", () => {
                 delete process.env.HAPILON_CLI_PATH;
                 mkdirSync(join(home, "agent", "skills", "dom"), { recursive: true });
                 process.chdir(home);
-                mkdirSync(join(home, ".pi", "skills", "local"), { recursive: true });
-                assert.deepEqual(listAvailableSkills(home).map((skill) => skill.name).sort(), ["dom", "local"]);
-                assert.deepEqual(idleSkills([{ name: "ask", description: "" }, { name: "dom", description: "" }, { name: "local", description: "" }], new Set(["dom"])).map((skill) => skill.name), ["ask", "local"]);
+                mkdirSync(join(home, ".hapilon", "skills", "local"), { recursive: true });
+                mkdirSync(join(home, ".hapilon", "agents", "skills", "proj"), { recursive: true });
+                assert.deepEqual(listAvailableSkills(home).map((skill) => skill.name).sort(), ["dom", "local", "proj"]);
+                assert.deepEqual(idleSkills([{ name: "ask", description: "" }, { name: "dom", description: "" }, { name: "local", description: "" }, { name: "proj", description: "" }], new Set(["dom"])).map((skill) => skill.name), ["ask", "local", "proj"]);
             }
             finally {
                 if (savedCli !== undefined)

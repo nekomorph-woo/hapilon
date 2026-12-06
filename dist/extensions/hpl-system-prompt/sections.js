@@ -45,12 +45,13 @@ export function buildPiDocText() {
         `- Global extensions: ${home}/agent/extensions/  (not ~/.pi/agent/extensions/)\n` +
         `- Global skills: ${home}/agents/skills/<name>/SKILL.md\n` +
         `- Global settings: ${home}/agent/settings.json\n` +
-        `- Project extensions: .pi/extensions/\n` +
+        `- Project config dir: .hapilon/ (pi's own default .pi/ is patched away) — extensions/, skills/, prompts/, settings.json, SYSTEM.md\n` +
         `- Project skills: .hapilon/agents/skills/<name>/SKILL.md\n` +
         `- hapilon context: global ${home}/HAPILON.md; project-level write .hapilon/HAPILON.md ` +
         `(commit it), never root HAPILON.md (not loaded) (ancestor-traversal, auto-injected)\n` +
         `- hapilon rules: ${home}/agents/rules/*.md, .hapilon/agents/rules/*.md ` +
-        `(ancestor-traversal, auto-injected)`);
+        `(ancestor-traversal, auto-injected)\n` +
+        `- Third-party docs that say ~/.pi/agent/... mean ${home}/agent/..., and .pi/... means .hapilon/...`);
 }
 /** 内建 Guidelines（条件性的，assemble.ts 中按工具组合拼装）。与 pi 0.85.1 system-prompt.js 对齐。 */
 export const BUILTIN_GUIDELINES = {
@@ -76,8 +77,8 @@ export const BUILTIN_GUIDELINES = {
  * （~/.pi 或 .mcp.json），必错。此处写死 hapilon 的真实路径与 schema 摘要。
  */
 export function buildMcpSectionText(agentDirPath) {
-    return (`MCP servers (Model Context Protocol, via pi built-in MCP support; tools are exposed progressively via tool_search by default):\n` +
-        `- Config file: ${agentDirPath}/mcp.json (user-level); per-project overrides in .pi/mcp.json\n` +
+    return (`MCP servers (Model Context Protocol, via pi built-in MCP support; tools load progressively via tool_search by default):\n` +
+        `- Config file: ${agentDirPath}/mcp.json (user-level); per-project overrides in .hapilon/mcp.json\n` +
         `- Schema: {"mcpServers": {"<name>": {"type": "stdio", "command": "...", "args": [...], "env": {...}} ` +
         `or {"type": "http", "url": "...", "headers": {...}}}}\n` +
         `- When the user asks to add/install an MCP server, edit that exact file ` +
